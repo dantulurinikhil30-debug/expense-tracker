@@ -8,6 +8,7 @@ import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 
 /**
  * Singleton utility to initialize and manage Hibernate SessionFactory.
+ * Supports overriding connection settings via DB_URL, DB_USER, and DB_PASSWORD environment variables.
  */
 public class HibernateUtil {
 
@@ -16,16 +17,30 @@ public class HibernateUtil {
 
     static {
         try {
-            // Create registry from hibernate.cfg.xml
-            registry = new StandardServiceRegistryBuilder().configure("hibernate.cfg.xml").build();
+            // Load base configuration from hibernate.cfg.xml
+            StandardServiceRegistryBuilder registryBuilder = new StandardServiceRegistryBuilder()
+                    .configure("hibernate.cfg.xml");
 
-            // Create MetadataSources
+            // Override with cloud environment variables if DB_URL is provided
+            String dbUrl = System.getenv("DB_URL");
+            if (dbUrl != null && !dbUrl.trim().isEmpty()) {
+                registryBuilder.applySetting("hibernate.connection.url", dbUrl.trim());
+
+                String dbUser = System.getenv("DB_USER");
+                if (dbUser != null && !dbUser.trim().isEmpty()) {
+                    registryBuilder.applySetting("hibernate.connection.username", dbUser.trim());
+                }
+
+                String dbPassword = System.getenv("DB_PASSWORD");
+                if (dbPassword != null) {
+                    registryBuilder.applySetting("hibernate.connection.password", dbPassword);
+                }
+            }
+
+            registry = registryBuilder.build();
+
             MetadataSources sources = new MetadataSources(registry);
-
-            // Create Metadata
             Metadata metadata = sources.getMetadataBuilder().build();
-
-            // Build SessionFactory
             sessionFactory = metadata.getSessionFactoryBuilder().build();
         } catch (Throwable ex) {
             System.err.println("Initial SessionFactory creation failed: " + ex);

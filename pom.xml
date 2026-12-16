@@ -63,6 +63,13 @@
             <version>${hibernate.version}</version>
         </dependency>
 
+        <!-- Hibernate HikariCP Connection Pool -->
+        <dependency>
+            <groupId>org.hibernate.orm</groupId>
+            <artifactId>hibernate-hikaricp</artifactId>
+            <version>${hibernate.version}</version>
+        </dependency>
+
         <!-- MySQL Connector / J -->
         <dependency>
             <groupId>com.mysql</groupId>

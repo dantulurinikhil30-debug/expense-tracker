@@ -1,6 +1,3 @@
-# Sensitive Database Credentials (commit hibernate.cfg.example.xml instead)
-src/main/resources/hibernate.cfg.xml
-
 # Maven Build Output & Compiled WARs
 target/
 pom.xml.tag

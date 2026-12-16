@@ -8,6 +8,7 @@ import com.expensetracker.model.Transaction;
 import com.expensetracker.model.TransactionType;
 import com.expensetracker.model.User;
 import com.expensetracker.util.HibernateUtil;
+import org.hibernate.LockMode;
 import org.hibernate.Session;
 import org.hibernate.query.Query;
 
@@ -60,8 +61,8 @@ public class TransactionDao {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             tx = session.beginTransaction();
 
-            // Load managed user entity
-            User user = session.get(User.class, userId);
+            // Load managed user entity with pessimistic write lock for concurrency safety
+            User user = session.get(User.class, userId, LockMode.PESSIMISTIC_WRITE);
             if (user == null) {
                 throw new IllegalArgumentException("User not found: " + userId);
             }
@@ -140,13 +141,13 @@ public class TransactionDao {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             tx = session.beginTransaction();
 
-            Transaction transaction = session.get(Transaction.class, transactionId);
-            if (transaction == null || !transaction.getUser().getId().equals(userId)) {
+            User user = session.get(User.class, userId, LockMode.PESSIMISTIC_WRITE);
+            if (user == null) {
                 return false;
             }
 
-            User user = session.get(User.class, userId);
-            if (user == null) {
+            Transaction transaction = session.get(Transaction.class, transactionId, LockMode.PESSIMISTIC_WRITE);
+            if (transaction == null || !transaction.getUser().getId().equals(userId)) {
                 return false;
             }
 

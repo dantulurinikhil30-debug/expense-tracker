@@ -3,6 +3,8 @@ package com.expensetracker.dao;
 import com.expensetracker.model.AccountType;
 import com.expensetracker.model.Category;
 import com.expensetracker.model.CategoryType;
+import com.expensetracker.model.ExpenseGroup;
+import com.expensetracker.model.GroupExpense;
 import com.expensetracker.model.PaymentMode;
 import com.expensetracker.model.User;
 import com.expensetracker.util.HibernateUtil;
@@ -154,6 +156,37 @@ public class UserDao {
         Transaction tx = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             tx = session.beginTransaction();
+
+            // 0. Clean up Group Expenses & Trip Splitting records referencing this user
+            session.createMutationQuery("DELETE FROM GroupContribution gc WHERE gc.member.id = :userId")
+                    .setParameter("userId", userId)
+                    .executeUpdate();
+
+            session.createMutationQuery("DELETE FROM GroupExpenseSplit s WHERE s.member.id = :userId")
+                    .setParameter("userId", userId)
+                    .executeUpdate();
+
+            List<GroupExpense> paidGroupExpenses = session.createQuery(
+                    "FROM GroupExpense ge WHERE ge.paidBy.id = :userId", GroupExpense.class)
+                    .setParameter("userId", userId)
+                    .list();
+            for (GroupExpense ge : paidGroupExpenses) {
+                session.remove(ge);
+            }
+            session.flush();
+
+            session.createMutationQuery("DELETE FROM GroupMember gm WHERE gm.user.id = :userId")
+                    .setParameter("userId", userId)
+                    .executeUpdate();
+
+            List<ExpenseGroup> createdGroups = session.createQuery(
+                    "FROM ExpenseGroup eg WHERE eg.createdBy.id = :userId", ExpenseGroup.class)
+                    .setParameter("userId", userId)
+                    .list();
+            for (ExpenseGroup eg : createdGroups) {
+                session.remove(eg);
+            }
+            session.flush();
 
             // 1. Delete all Transactions belonging to this user
             session.createMutationQuery("DELETE FROM Transaction t WHERE t.user.id = :userId")

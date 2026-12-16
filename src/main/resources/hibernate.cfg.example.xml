@@ -29,8 +29,13 @@
         <property name="hibernate.show_sql">false</property>
         <property name="hibernate.format_sql">true</property>
 
-        <!-- JDBC connection pool settings -->
-        <property name="hibernate.connection.pool_size">10</property>
+        <!-- HikariCP production connection pool settings -->
+        <property name="hibernate.connection.provider_class">org.hibernate.hikaricp.internal.HikariConnectionProvider</property>
+        <property name="hibernate.hikari.maximumPoolSize">5</property>
+        <property name="hibernate.hikari.minimumIdle">1</property>
+        <property name="hibernate.hikari.idleTimeout">30000</property>
+        <property name="hibernate.hikari.connectionTimeout">20000</property>
+        <property name="hibernate.hikari.maxLifetime">1800000</property>
         <property name="hibernate.current_session_context_class">thread</property>
 
         <!-- ========================================================= -->
@@ -40,5 +45,10 @@
         <mapping class="com.expensetracker.model.Category"/>
         <mapping class="com.expensetracker.model.PaymentMode"/>
         <mapping class="com.expensetracker.model.Transaction"/>
+        <mapping class="com.expensetracker.model.ExpenseGroup"/>
+        <mapping class="com.expensetracker.model.GroupMember"/>
+        <mapping class="com.expensetracker.model.GroupExpense"/>
+        <mapping class="com.expensetracker.model.GroupExpenseSplit"/>
+        <mapping class="com.expensetracker.model.GroupContribution"/>
     </session-factory>
 </hibernate-configuration>

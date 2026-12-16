@@ -42,6 +42,12 @@
                         <i class="bi bi-tags me-1"></i> Categories &amp; Modes
                     </a>
                 </li>
+                <li class="nav-item">
+                    <a class="nav-link ${pageContext.request.requestURI.endsWith('groups.jsp') || pageContext.request.requestURI.endsWith('/groups') || pageContext.request.requestURI.endsWith('group-details.jsp') || pageContext.request.requestURI.endsWith('/group-details') ? 'active' : ''}" 
+                       href="${pageContext.request.contextPath}/groups">
+                        <i class="bi bi-people-fill me-1"></i> Groups
+                    </a>
+                </li>
                 <c:if test="${sessionScope.currentUser.role == 'ADMIN'}">
                     <li class="nav-item">
                         <a class="nav-link ${pageContext.request.requestURI.endsWith('admin.jsp') || pageContext.request.requestURI.endsWith('/admin') ? 'active' : ''}" 
