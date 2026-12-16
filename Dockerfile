@@ -11,7 +11,7 @@ RUN mvn clean package -DskipTests
 FROM tomcat:10.1-jdk17-temurin
 
 # Create non-root user required by Hugging Face Spaces
-RUN useradd -m -u 1000 user
+RUN id -u 1000 >/dev/null 2>&1 && useradd -m user || useradd -m -u 1000 user
 
 # Remove default Tomcat webapps and deploy ROOT.war
 RUN rm -rf /usr/local/tomcat/webapps/*
