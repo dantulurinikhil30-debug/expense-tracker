@@ -47,7 +47,7 @@ public class AppStartupListener implements ServletContextListener {
             } else {
                 System.out.println("[ExpenseTracker] Default admin account already exists.");
             }
-        } catch (Exception e) {
+        } catch (Throwable e) {
             System.err.println("[ExpenseTracker] WARNING: Could not seed default admin account: " + e.getMessage());
             e.printStackTrace();
         }
