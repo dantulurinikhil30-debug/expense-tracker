@@ -1,6 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <fmt:setLocale value="en_IN"/>
 
 <nav class="navbar navbar-expand-lg navbar-dark navbar-custom sticky-top">
@@ -19,38 +20,38 @@
             <!-- Navigation Links -->
             <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3">
                 <li class="nav-item">
-                    <a class="nav-link ${pageContext.request.requestURI.endsWith('dashboard.jsp') || pageContext.request.requestURI.endsWith('/dashboard') ? 'active' : ''}" 
+                    <a class="nav-link ${fn:endsWith(pageContext.request.requestURI, 'dashboard.jsp') || fn:endsWith(pageContext.request.requestURI, '/dashboard') ? 'active' : ''}" 
                        href="${pageContext.request.contextPath}/dashboard">
                         <i class="bi bi-speedometer2 me-1"></i> Dashboard
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link ${pageContext.request.requestURI.endsWith('add-transaction.jsp') || pageContext.request.requestURI.endsWith('/add-transaction') ? 'active' : ''}" 
+                    <a class="nav-link ${fn:endsWith(pageContext.request.requestURI, 'add-transaction.jsp') || fn:endsWith(pageContext.request.requestURI, '/add-transaction') ? 'active' : ''}" 
                        href="${pageContext.request.contextPath}/add-transaction">
                         <i class="bi bi-plus-circle me-1"></i> Add Transaction
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link ${pageContext.request.requestURI.endsWith('transactions.jsp') || pageContext.request.requestURI.endsWith('/transactions') ? 'active' : ''}" 
+                    <a class="nav-link ${fn:endsWith(pageContext.request.requestURI, 'transactions.jsp') || fn:endsWith(pageContext.request.requestURI, '/transactions') ? 'active' : ''}" 
                        href="${pageContext.request.contextPath}/transactions">
                         <i class="bi bi-clock-history me-1"></i> Transactions
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link ${pageContext.request.requestURI.endsWith('manage-categories.jsp') || pageContext.request.requestURI.endsWith('/manage-categories') ? 'active' : ''}" 
+                    <a class="nav-link ${fn:endsWith(pageContext.request.requestURI, 'manage-categories.jsp') || fn:endsWith(pageContext.request.requestURI, '/manage-categories') ? 'active' : ''}" 
                        href="${pageContext.request.contextPath}/manage-categories">
                         <i class="bi bi-tags me-1"></i> Categories &amp; Modes
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link ${pageContext.request.requestURI.endsWith('groups.jsp') || pageContext.request.requestURI.endsWith('/groups') || pageContext.request.requestURI.endsWith('group-details.jsp') || pageContext.request.requestURI.endsWith('/group-details') ? 'active' : ''}" 
+                    <a class="nav-link ${fn:endsWith(pageContext.request.requestURI, 'groups.jsp') || fn:endsWith(pageContext.request.requestURI, '/groups') || fn:endsWith(pageContext.request.requestURI, 'group-details.jsp') || fn:endsWith(pageContext.request.requestURI, '/group-details') ? 'active' : ''}" 
                        href="${pageContext.request.contextPath}/groups">
                         <i class="bi bi-people-fill me-1"></i> Groups
                     </a>
                 </li>
                 <c:if test="${sessionScope.currentUser.role == 'ADMIN'}">
                     <li class="nav-item">
-                        <a class="nav-link ${pageContext.request.requestURI.endsWith('admin.jsp') || pageContext.request.requestURI.endsWith('/admin') ? 'active' : ''}" 
+                        <a class="nav-link ${fn:endsWith(pageContext.request.requestURI, 'admin.jsp') || fn:endsWith(pageContext.request.requestURI, '/admin') ? 'active' : ''}" 
                            href="${pageContext.request.contextPath}/admin">
                             <i class="bi bi-shield-lock me-1"></i> Admin Panel
                         </a>

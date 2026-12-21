@@ -158,7 +158,7 @@ public class UserDao {
             tx = session.beginTransaction();
 
             // 0. Clean up Group Expenses & Trip Splitting records referencing this user
-            session.createMutationQuery("DELETE FROM GroupContribution gc WHERE gc.member.id = :userId")
+            session.createMutationQuery("DELETE FROM GroupPayment gp WHERE gp.paidBy.id = :userId OR gp.paidTo.id = :userId")
                     .setParameter("userId", userId)
                     .executeUpdate();
 

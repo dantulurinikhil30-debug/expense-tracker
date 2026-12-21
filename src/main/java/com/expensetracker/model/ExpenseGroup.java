@@ -57,7 +57,7 @@ public class ExpenseGroup implements Serializable {
     private List<GroupExpense> expenses = new ArrayList<>();
 
     @OneToMany(mappedBy = "group", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    private List<GroupContribution> contributions = new ArrayList<>();
+    private List<GroupPayment> payments = new ArrayList<>();
 
     public ExpenseGroup() {
     }
@@ -139,12 +139,12 @@ public class ExpenseGroup implements Serializable {
         this.cashBalance = cashBalance != null ? cashBalance : BigDecimal.ZERO;
     }
 
-    public List<GroupContribution> getContributions() {
-        return contributions;
+    public List<GroupPayment> getPayments() {
+        return payments;
     }
 
-    public void setContributions(List<GroupContribution> contributions) {
-        this.contributions = contributions;
+    public void setPayments(List<GroupPayment> payments) {
+        this.payments = payments;
     }
 
     public List<GroupExpense> getExpenses() {

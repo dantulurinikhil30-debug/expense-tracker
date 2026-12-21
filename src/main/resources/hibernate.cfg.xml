@@ -43,6 +43,6 @@
         <mapping class="com.expensetracker.model.GroupMember"/>
         <mapping class="com.expensetracker.model.GroupExpense"/>
         <mapping class="com.expensetracker.model.GroupExpenseSplit"/>
-        <mapping class="com.expensetracker.model.GroupContribution"/>
+        <mapping class="com.expensetracker.model.GroupPayment"/>
     </session-factory>
 </hibernate-configuration>

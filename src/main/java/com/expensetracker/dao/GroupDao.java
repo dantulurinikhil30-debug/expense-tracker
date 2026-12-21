@@ -4,10 +4,10 @@ import com.expensetracker.dto.GroupMemberSummary;
 import com.expensetracker.dto.GroupSummaryDto;
 import com.expensetracker.dto.SettlementTransfer;
 import com.expensetracker.model.ExpenseGroup;
-import com.expensetracker.model.GroupContribution;
 import com.expensetracker.model.GroupExpense;
 import com.expensetracker.model.GroupExpenseSplit;
 import com.expensetracker.model.GroupMember;
+import com.expensetracker.model.GroupPayment;
 import com.expensetracker.model.PaymentSource;
 import com.expensetracker.model.SplitType;
 import com.expensetracker.model.User;
@@ -220,62 +220,80 @@ public class GroupDao {
     }
 
     /**
-     * Adds an upfront contribution (Online/Card and/or Cash) to the shared group pool.
+     * Records a direct member-to-member settlement payment ("Paid To" transfer).
      * Isolated from personal User balances.
      */
-    public ActionResult addGroupContribution(Long groupId, Long memberUserId,
-                                             BigDecimal onlineAmount, BigDecimal cashAmount, String note) {
-        if (groupId == null || memberUserId == null) {
-            return new ActionResult(false, "Invalid group or member.");
+    public ActionResult addGroupPayment(Long groupId, Long paidByUserId, Long paidToUserId,
+                                        BigDecimal amount, String paymentMode, String note, LocalDate paymentDate) {
+        if (groupId == null || paidByUserId == null || paidToUserId == null) {
+            return new ActionResult(false, "Please select both Paid By and Paid To members.");
         }
-        BigDecimal online = onlineAmount != null ? onlineAmount.setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO;
-        BigDecimal cash = cashAmount != null ? cashAmount.setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO;
-
-        if (online.compareTo(BigDecimal.ZERO) < 0 || cash.compareTo(BigDecimal.ZERO) < 0) {
-            return new ActionResult(false, "Contribution amounts cannot be negative.");
+        if (paidByUserId.equals(paidToUserId)) {
+            return new ActionResult(false, "Self-payments are not allowed: Paid By and Paid To must be different members.");
         }
-        if (online.add(cash).compareTo(BigDecimal.ZERO) <= 0) {
-            return new ActionResult(false, "Please enter an Online/Card or Cash amount greater than zero.");
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            return new ActionResult(false, "Payment amount must be greater than zero.");
         }
 
-        if (!isUserMember(groupId, memberUserId)) {
-            return new ActionResult(false, "Selected user is not a member of this group.");
+        BigDecimal normalizedAmount = amount.setScale(2, RoundingMode.HALF_UP);
+        if (normalizedAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            return new ActionResult(false, "Payment amount must be greater than zero.");
         }
+
+        String normalizedMode = (paymentMode != null) ? paymentMode.trim().toUpperCase() : "ONLINE";
+        if (!"CASH".equals(normalizedMode) && !"ONLINE".equals(normalizedMode)) {
+            return new ActionResult(false, "Payment mode must be Cash or Online.");
+        }
+
+        LocalDate effectiveDate = (paymentDate != null) ? paymentDate : LocalDate.now();
+        String cleanNote = (note != null && !note.trim().isEmpty()) ? note.trim() : null;
 
         Transaction tx = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             tx = session.beginTransaction();
 
             ExpenseGroup group = session.get(ExpenseGroup.class, groupId, LockMode.PESSIMISTIC_WRITE);
-            User member = session.get(User.class, memberUserId);
-            if (group == null || member == null) {
-                return new ActionResult(false, "Group or member not found.");
+            if (group == null) {
+                return new ActionResult(false, "Group not found.");
             }
 
-            String cleanNote = (note != null && !note.trim().isEmpty()) ? note.trim() : null;
-            GroupContribution contribution = new GroupContribution(group, member, online, cash, cleanNote);
-            session.persist(contribution);
+            List<GroupMember> members = session.createQuery(
+                    "SELECT gm FROM GroupMember gm JOIN FETCH gm.user WHERE gm.group.id = :groupId",
+                    GroupMember.class)
+                    .setParameter("groupId", groupId)
+                    .list();
 
-            group.setOnlineBalance(group.getOnlineBalance().add(online));
-            group.setCashBalance(group.getCashBalance().add(cash));
-            session.merge(group);
+            Map<Long, User> memberUsers = new HashMap<>();
+            for (GroupMember gm : members) {
+                memberUsers.put(gm.getUser().getId(), gm.getUser());
+            }
+
+            User paidBy = memberUsers.get(paidByUserId);
+            User paidTo = memberUsers.get(paidToUserId);
+            if (paidBy == null || paidTo == null) {
+                return new ActionResult(false, "Both Paid By and Paid To must be members of this group.");
+            }
+
+            GroupPayment payment = new GroupPayment(group, paidBy, paidTo, normalizedAmount, normalizedMode, cleanNote, effectiveDate);
+            session.persist(payment);
 
             tx.commit();
-            return new ActionResult(true, "Added ₹" + online.add(cash) + " to group pool for " + member.getFullName() + "!");
+            return new ActionResult(true,
+                    "Recorded payment: " + paidBy.getFullName() + " paid " + paidTo.getFullName() +
+                    " ₹" + normalizedAmount + " (" + normalizedMode + ").");
         } catch (Exception e) {
             if (tx != null && tx.isActive()) {
                 tx.rollback();
             }
-            return new ActionResult(false, "Failed to add contribution: " + e.getMessage());
+            return new ActionResult(false, "Failed to record payment: " + e.getMessage());
         }
     }
 
     /**
-     * Deletes a group pool contribution only if subtracting its amounts will not
-     * cause either group pool balance (Online or Cash) to drop below zero.
+     * Deletes a recorded member-to-member payment after verifying group membership.
      */
-    public ActionResult deleteGroupContribution(Long groupId, Long contributionId, User requestingUser) {
-        if (groupId == null || contributionId == null || requestingUser == null) {
+    public ActionResult deleteGroupPayment(Long groupId, Long paymentId, User requestingUser) {
+        if (groupId == null || paymentId == null || requestingUser == null) {
             return new ActionResult(false, "Invalid delete request.");
         }
         if (!isUserMember(groupId, requestingUser.getId())) {
@@ -291,30 +309,19 @@ public class GroupDao {
                 return new ActionResult(false, "Group not found.");
             }
 
-            GroupContribution contribution = session.get(GroupContribution.class, contributionId);
-            if (contribution == null || !contribution.getGroup().getId().equals(groupId)) {
-                return new ActionResult(false, "Contribution record not found in this group.");
-            }
-            BigDecimal newOnline = group.getOnlineBalance().subtract(contribution.getOnlineAmount());
-            BigDecimal newCash = group.getCashBalance().subtract(contribution.getCashAmount());
-
-            if (newOnline.compareTo(BigDecimal.ZERO) < 0 || newCash.compareTo(BigDecimal.ZERO) < 0) {
-                return new ActionResult(false,
-                        "Cannot delete contribution: part of these pool funds have already been spent.");
+            GroupPayment payment = session.get(GroupPayment.class, paymentId);
+            if (payment == null || !payment.getGroup().getId().equals(groupId)) {
+                return new ActionResult(false, "Payment record not found in this group.");
             }
 
-            group.setOnlineBalance(newOnline);
-            group.setCashBalance(newCash);
-            session.merge(group);
-            session.remove(contribution);
-
+            session.remove(payment);
             tx.commit();
-            return new ActionResult(true, "Pool contribution deleted and group balance updated.");
+            return new ActionResult(true, "Payment deleted and group balances updated.");
         } catch (Exception e) {
             if (tx != null && tx.isActive()) {
                 tx.rollback();
             }
-            return new ActionResult(false, "Failed to delete contribution: " + e.getMessage());
+            return new ActionResult(false, "Failed to delete payment: " + e.getMessage());
         }
     }
 
@@ -615,13 +622,14 @@ public class GroupDao {
     }
 
     /**
-     * Loads all GroupContributions for a group with member eagerly fetched.
+     * Loads all GroupPayments for a group with paidBy and paidTo eagerly fetched.
      */
-    public List<GroupContribution> findContributionsByGroupId(Long groupId) {
+    public List<GroupPayment> findPaymentsByGroupId(Long groupId) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             return session.createQuery(
-                    "SELECT c FROM GroupContribution c JOIN FETCH c.member WHERE c.group.id = :groupId ORDER BY c.contributedAt DESC, c.id DESC",
-                    GroupContribution.class)
+                    "SELECT p FROM GroupPayment p JOIN FETCH p.paidBy JOIN FETCH p.paidTo " +
+                    "WHERE p.group.id = :groupId ORDER BY p.paymentDate DESC, p.id DESC",
+                    GroupPayment.class)
                     .setParameter("groupId", groupId)
                     .list();
         } catch (Exception e) {
@@ -652,27 +660,34 @@ public class GroupDao {
     }
 
     /**
-     * Computes totalContributed, directPaid, totalShare, and
-     * netBalance = (totalContributed + directPaid) - totalShare for each member of a group.
+     * Computes directPaid, totalShare, paymentsMade, paymentsReceived, and
+     * netBalance = (directPaid + paymentsMade) - (totalShare + paymentsReceived) for each member of a group.
      */
     public List<GroupMemberSummary> calculateMemberSummaries(List<GroupMember> members,
                                                                List<GroupExpense> expenses,
-                                                               List<GroupContribution> contributions) {
-        Map<Long, BigDecimal> contributedMap = new HashMap<>();
+                                                               List<GroupPayment> payments) {
         Map<Long, BigDecimal> directPaidMap = new HashMap<>();
         Map<Long, BigDecimal> shareMap = new HashMap<>();
+        Map<Long, BigDecimal> paymentsMadeMap = new HashMap<>();
+        Map<Long, BigDecimal> paymentsReceivedMap = new HashMap<>();
 
         for (GroupMember gm : members) {
             Long uid = gm.getUser().getId();
-            contributedMap.put(uid, BigDecimal.ZERO);
             directPaidMap.put(uid, BigDecimal.ZERO);
             shareMap.put(uid, BigDecimal.ZERO);
+            paymentsMadeMap.put(uid, BigDecimal.ZERO);
+            paymentsReceivedMap.put(uid, BigDecimal.ZERO);
         }
 
-        if (contributions != null) {
-            for (GroupContribution c : contributions) {
-                Long memberId = c.getMember().getId();
-                contributedMap.merge(memberId, c.getTotalAmount(), BigDecimal::add);
+        if (payments != null) {
+            for (GroupPayment p : payments) {
+                BigDecimal amt = p.getAmount() != null ? p.getAmount() : BigDecimal.ZERO;
+                if (p.getPaidBy() != null) {
+                    paymentsMadeMap.merge(p.getPaidBy().getId(), amt, BigDecimal::add);
+                }
+                if (p.getPaidTo() != null) {
+                    paymentsReceivedMap.merge(p.getPaidTo().getId(), amt, BigDecimal::add);
+                }
             }
         }
 
@@ -691,23 +706,24 @@ public class GroupDao {
         List<GroupMemberSummary> summaries = new ArrayList<>();
         for (GroupMember gm : members) {
             User u = gm.getUser();
-            BigDecimal contributed = contributedMap.getOrDefault(u.getId(), BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
             BigDecimal directPaid = directPaidMap.getOrDefault(u.getId(), BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
             BigDecimal share = shareMap.getOrDefault(u.getId(), BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
-            BigDecimal net = contributed.add(directPaid).subtract(share).setScale(2, RoundingMode.HALF_UP);
-            summaries.add(new GroupMemberSummary(u.getId(), u.getFullName(), u.getEmail(), contributed, directPaid, share, net));
+            BigDecimal made = paymentsMadeMap.getOrDefault(u.getId(), BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal received = paymentsReceivedMap.getOrDefault(u.getId(), BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal net = directPaid.add(made).subtract(share).subtract(received).setScale(2, RoundingMode.HALF_UP);
+            summaries.add(new GroupMemberSummary(u.getId(), u.getFullName(), u.getEmail(), directPaid, share, made, received, net));
         }
         return summaries;
     }
 
     /**
-     * Convenience overload that queries members, expenses, and contributions for the group first.
+     * Convenience overload that queries members, expenses, and payments for the group first.
      */
     public List<GroupMemberSummary> calculateMemberSummaries(Long groupId) {
         List<GroupMember> members = findMembersByGroupId(groupId);
         List<GroupExpense> expenses = findExpensesByGroupId(groupId);
-        List<GroupContribution> contributions = findContributionsByGroupId(groupId);
-        return calculateMemberSummaries(members, expenses, contributions);
+        List<GroupPayment> payments = findPaymentsByGroupId(groupId);
+        return calculateMemberSummaries(members, expenses, payments);
     }
 
     /**

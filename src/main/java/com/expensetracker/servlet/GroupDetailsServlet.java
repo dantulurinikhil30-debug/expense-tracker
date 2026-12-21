@@ -4,9 +4,9 @@ import com.expensetracker.dao.GroupDao;
 import com.expensetracker.dto.GroupMemberSummary;
 import com.expensetracker.dto.SettlementTransfer;
 import com.expensetracker.model.ExpenseGroup;
-import com.expensetracker.model.GroupContribution;
 import com.expensetracker.model.GroupExpense;
 import com.expensetracker.model.GroupMember;
+import com.expensetracker.model.GroupPayment;
 import com.expensetracker.model.PaymentSource;
 import com.expensetracker.model.User;
 import jakarta.servlet.ServletException;
@@ -67,8 +67,8 @@ public class GroupDetailsServlet extends HttpServlet {
 
         List<GroupMember> members = groupDao.findMembersByGroupId(groupId);
         List<GroupExpense> expenses = groupDao.findExpensesByGroupId(groupId);
-        List<GroupContribution> contributions = groupDao.findContributionsByGroupId(groupId);
-        List<GroupMemberSummary> memberSummaries = groupDao.calculateMemberSummaries(members, expenses, contributions);
+        List<GroupPayment> payments = groupDao.findPaymentsByGroupId(groupId);
+        List<GroupMemberSummary> memberSummaries = groupDao.calculateMemberSummaries(members, expenses, payments);
         List<SettlementTransfer> settlements = groupDao.calculateSettlements(memberSummaries);
 
         BigDecimal totalGroupSpend = BigDecimal.ZERO;
@@ -78,13 +78,29 @@ public class GroupDetailsServlet extends HttpServlet {
             }
         }
 
+        BigDecimal totalPaymentsAmount = BigDecimal.ZERO;
+        for (GroupPayment p : payments) {
+            if (p.getAmount() != null) {
+                totalPaymentsAmount = totalPaymentsAmount.add(p.getAmount());
+            }
+        }
+
+        BigDecimal pendingSettlementsTotal = BigDecimal.ZERO;
+        for (SettlementTransfer st : settlements) {
+            if (st.getAmount() != null) {
+                pendingSettlementsTotal = pendingSettlementsTotal.add(st.getAmount());
+            }
+        }
+
         req.setAttribute("group", group);
         req.setAttribute("members", members);
         req.setAttribute("expenses", expenses);
-        req.setAttribute("contributions", contributions);
+        req.setAttribute("payments", payments);
         req.setAttribute("memberSummaries", memberSummaries);
         req.setAttribute("settlements", settlements);
         req.setAttribute("totalGroupSpend", totalGroupSpend);
+        req.setAttribute("totalPaymentsAmount", totalPaymentsAmount);
+        req.setAttribute("pendingSettlementsTotal", pendingSettlementsTotal);
         req.setAttribute("todayDate", LocalDate.now().toString());
 
         String success = req.getParameter("success");
@@ -138,27 +154,34 @@ public class GroupDetailsServlet extends HttpServlet {
                     break;
                 }
 
-                case "addContribution": {
-                    Long memberUserId = parseLongParam(req.getParameter("memberUserId"));
-                    String onlineStr = req.getParameter("onlineAmount");
-                    String cashStr = req.getParameter("cashAmount");
+                case "addPayment": {
+                    Long paidByUserId = parseLongParam(req.getParameter("paidByUserId"));
+                    Long paidToUserId = parseLongParam(req.getParameter("paidToUserId"));
+                    String amountStr = req.getParameter("amount");
+                    String paymentMode = req.getParameter("paymentMode");
+                    String paymentDateStr = req.getParameter("paymentDate");
                     String note = req.getParameter("note");
 
-                    BigDecimal onlineAmt = (onlineStr != null && !onlineStr.trim().isEmpty())
-                            ? new BigDecimal(onlineStr.trim()) : BigDecimal.ZERO;
-                    BigDecimal cashAmt = (cashStr != null && !cashStr.trim().isEmpty())
-                            ? new BigDecimal(cashStr.trim()) : BigDecimal.ZERO;
+                    if (amountStr == null || amountStr.trim().isEmpty()) {
+                        redirectDetails(req, resp, groupId, false, "Payment amount is required.");
+                        return;
+                    }
 
-                    GroupDao.ActionResult result = groupDao.addGroupContribution(
-                            groupId, memberUserId, onlineAmt, cashAmt, note
+                    BigDecimal amount = new BigDecimal(amountStr.trim());
+                    LocalDate paymentDate = (paymentDateStr != null && !paymentDateStr.trim().isEmpty())
+                            ? LocalDate.parse(paymentDateStr.trim())
+                            : LocalDate.now();
+
+                    GroupDao.ActionResult result = groupDao.addGroupPayment(
+                            groupId, paidByUserId, paidToUserId, amount, paymentMode, note, paymentDate
                     );
                     redirectDetails(req, resp, groupId, result.isSuccess(), result.getMessage());
                     break;
                 }
 
-                case "deleteContribution": {
-                    Long contributionId = parseLongParam(req.getParameter("contributionId"));
-                    GroupDao.ActionResult result = groupDao.deleteGroupContribution(groupId, contributionId, sessionUser);
+                case "deletePayment": {
+                    Long paymentId = parseLongParam(req.getParameter("paymentId"));
+                    GroupDao.ActionResult result = groupDao.deleteGroupPayment(groupId, paymentId, sessionUser);
                     redirectDetails(req, resp, groupId, result.isSuccess(), result.getMessage());
                     break;
                 }
