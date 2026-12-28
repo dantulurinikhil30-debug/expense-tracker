@@ -37,6 +37,8 @@ public class LoginServlet extends HttpServlet {
 
         if ("true".equals(req.getParameter("registered"))) {
             req.setAttribute("successMessage", "Account registered successfully! You can now log in.");
+        } else if ("true".equals(req.getParameter("reset"))) {
+            req.setAttribute("successMessage", "Password reset successfully! You can now log in with your new password.");
         } else if ("true".equals(req.getParameter("loggedOut"))) {
             req.setAttribute("infoMessage", "You have been logged out securely.");
         } else if ("true".equals(req.getParameter("authRequired"))) {

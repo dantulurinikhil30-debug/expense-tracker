@@ -74,6 +74,10 @@
                         <span class="fw-semibold me-3">${sessionScope.currentUser.fullName}</span>
                     </div>
 
+                    <a href="${pageContext.request.contextPath}/change-password" class="btn btn-outline-info btn-sm px-3 rounded-pill" title="Change Password">
+                        <i class="bi bi-key me-1"></i> Password
+                    </a>
+
                     <a href="${pageContext.request.contextPath}/logout" class="btn btn-outline-light btn-sm px-3 rounded-pill">
                         <i class="bi bi-box-arrow-right me-1"></i> Logout
                     </a>

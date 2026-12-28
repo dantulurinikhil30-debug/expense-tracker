@@ -43,5 +43,6 @@
         <mapping class="com.expensetracker.model.GroupExpense"/>
         <mapping class="com.expensetracker.model.GroupExpenseSplit"/>
         <mapping class="com.expensetracker.model.GroupPayment"/>
+        <mapping class="com.expensetracker.model.PasswordResetToken"/>
     </session-factory>
 </hibernate-configuration>

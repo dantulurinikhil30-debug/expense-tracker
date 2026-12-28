@@ -73,6 +73,23 @@ public class GroupsServlet extends HttpServlet {
             return;
         }
 
+        String action = req.getParameter("action");
+        if ("deleteGroup".equals(action)) {
+            String groupIdStr = req.getParameter("groupId");
+            Long groupId = null;
+            if (groupIdStr != null && !groupIdStr.trim().isEmpty()) {
+                try {
+                    groupId = Long.parseLong(groupIdStr.trim());
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            GroupDao.ActionResult result = groupDao.deleteGroup(groupId, sessionUser);
+            String param = result.isSuccess() ? "success" : "error";
+            resp.sendRedirect(req.getContextPath() + "/groups?" + param + "="
+                    + URLEncoder.encode(result.getMessage(), StandardCharsets.UTF_8));
+            return;
+        }
+
         String name = req.getParameter("name");
         String description = req.getParameter("description");
         String memberEmailsRaw = req.getParameter("memberEmails");

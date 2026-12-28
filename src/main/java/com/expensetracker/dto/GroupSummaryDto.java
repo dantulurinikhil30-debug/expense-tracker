@@ -11,16 +11,19 @@ public class GroupSummaryDto {
     private final Long id;
     private final String name;
     private final String description;
+    private final Long createdById;
     private final String createdByName;
     private final LocalDateTime createdAt;
     private final int memberCount;
     private final BigDecimal totalSpend;
 
-    public GroupSummaryDto(Long id, String name, String description, String createdByName,
-                           LocalDateTime createdAt, int memberCount, BigDecimal totalSpend) {
+    public GroupSummaryDto(Long id, String name, String description, Long createdById,
+                           String createdByName, LocalDateTime createdAt,
+                           int memberCount, BigDecimal totalSpend) {
         this.id = id;
         this.name = name;
         this.description = description;
+        this.createdById = createdById;
         this.createdByName = createdByName;
         this.createdAt = createdAt;
         this.memberCount = memberCount;
@@ -37,6 +40,10 @@ public class GroupSummaryDto {
 
     public String getDescription() {
         return description;
+    }
+
+    public Long getCreatedById() {
+        return createdById;
     }
 
     public String getCreatedByName() {

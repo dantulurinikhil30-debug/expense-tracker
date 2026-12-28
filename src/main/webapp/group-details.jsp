@@ -1,6 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <fmt:setLocale value="en_IN"/>
 
 <jsp:include page="includes/header.jsp">
@@ -36,17 +37,25 @@
                         </div>
                     </div>
 
-                    <!-- Inline Add Member Form -->
-                    <div class="bg-light p-3 rounded-3 border" style="min-width: 310px;">
-                        <form action="${pageContext.request.contextPath}/group-details" method="post" class="d-flex gap-2 align-items-center">
-                            <input type="hidden" name="action" value="addMember">
-                            <input type="hidden" name="groupId" value="${group.id}">
-                            <input type="email" name="email" class="form-control form-control-sm"
-                                   placeholder="Add member by email..." required>
-                            <button type="submit" class="btn btn-primary btn-sm px-3 text-nowrap fw-semibold">
-                                <i class="bi bi-person-plus-fill me-1"></i> Add
+                    <!-- Inline Add Member Form & Delete Group -->
+                    <div class="d-flex flex-column align-items-lg-end gap-2">
+                        <div class="bg-light p-3 rounded-3 border" style="min-width: 310px;">
+                            <form action="${pageContext.request.contextPath}/group-details" method="post" class="d-flex gap-2 align-items-center">
+                                <input type="hidden" name="action" value="addMember">
+                                <input type="hidden" name="groupId" value="${group.id}">
+                                <input type="email" name="email" class="form-control form-control-sm"
+                                       placeholder="Add member by email..." required>
+                                <button type="submit" class="btn btn-primary btn-sm px-3 text-nowrap fw-semibold">
+                                    <i class="bi bi-person-plus-fill me-1"></i> Add
+                                </button>
+                            </form>
+                        </div>
+                        <c:if test="${group.createdBy.id == sessionScope.currentUser.id || sessionScope.currentUser.role == 'ADMIN'}">
+                            <button type="button" class="btn btn-outline-danger btn-sm fw-semibold"
+                                    data-bs-toggle="modal" data-bs-target="#deleteGroupDetailsModal">
+                                <i class="bi bi-trash me-1"></i> Delete Group
                             </button>
-                        </form>
+                        </c:if>
                     </div>
                 </div>
 
@@ -413,7 +422,7 @@
                                         <span class="input-group-text w-50 text-truncate">${m.user.fullName}</span>
                                         <span class="input-group-text">₹</span>
                                         <input type="number" step="0.01" min="0" class="form-control custom-share-input"
-                                               name="share_${m.user.id}" value="0.00" placeholder="0.00">
+                                               name="share_${m.user.id}" value="" placeholder="0.00">
                                     </div>
                                 </c:forEach>
                                 <div id="customSplitError" class="text-danger small fw-semibold d-none mt-1"></div>
@@ -438,10 +447,54 @@
                             <i class="bi bi-arrow-left-right text-success"></i>
                             <span class="fw-bold">Payment History (Paid To Transfers)</span>
                         </div>
-                        <span class="badge bg-success-subtle text-success-emphasis rounded-pill px-3 py-1">
+                        <span id="paymentsCountBadge" class="badge bg-success-subtle text-success-emphasis rounded-pill px-3 py-1">
                             ${payments.size()} payment(s)
                         </span>
                     </div>
+                    <c:if test="${not empty payments}">
+                        <div class="p-3 bg-light border-bottom">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-12 col-md-4">
+                                    <input type="text" id="paymentSearchInput" class="form-control form-control-sm"
+                                           placeholder="Search note or member...">
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <select id="paymentMemberFilter" class="form-select form-select-sm">
+                                        <option value="">All Members</option>
+                                        <c:forEach var="m" items="${members}">
+                                            <option value="${m.user.id}">${m.user.fullName}</option>
+                                        </c:forEach>
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <select id="paymentModeFilter" class="form-select form-select-sm">
+                                        <option value="">All Modes</option>
+                                        <option value="ONLINE">Online</option>
+                                        <option value="CASH">Cash</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 col-md-3">
+                                    <select id="paymentSortSelect" class="form-select form-select-sm">
+                                        <option value="date_desc">Date: Newest</option>
+                                        <option value="date_asc">Date: Oldest</option>
+                                        <option value="amt_desc">Amount: High to Low</option>
+                                        <option value="amt_asc">Amount: Low to High</option>
+                                    </select>
+                                </div>
+                                <div class="col-5 col-md-4">
+                                    <input type="date" id="paymentFromDate" class="form-control form-control-sm" title="From Date">
+                                </div>
+                                <div class="col-5 col-md-4">
+                                    <input type="date" id="paymentToDate" class="form-control form-control-sm" title="To Date">
+                                </div>
+                                <div class="col-2 col-md-4 d-grid">
+                                    <button type="button" id="resetPaymentFilters" class="btn btn-outline-secondary btn-sm">
+                                        Reset Filters
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </c:if>
                     <div class="card-body p-0">
                         <c:choose>
                             <c:when test="${empty payments}">
@@ -462,9 +515,16 @@
                                                 <th class="text-center pe-3">Action</th>
                                             </tr>
                                         </thead>
-                                        <tbody>
-                                            <c:forEach var="p" items="${payments}">
-                                                <tr>
+                                        <tbody id="paymentsTableBody">
+                                            <c:forEach var="p" items="${payments}" varStatus="pst">
+                                                <tr class="payment-row"
+                                                    data-date="${p.paymentDate}"
+                                                    data-amount="${p.amount}"
+                                                    data-mode="${p.paymentMode}"
+                                                    data-paid-by="${p.paidBy.id}"
+                                                    data-paid-to="${p.paidTo.id}"
+                                                    data-text="${fn:escapeXml(fn:toLowerCase(p.paidBy.fullName))} ${fn:escapeXml(fn:toLowerCase(p.paidTo.fullName))} ${fn:escapeXml(fn:toLowerCase(p.note))}"
+                                                    data-order="${pst.index}">
                                                     <td class="ps-3 text-nowrap small text-muted">${p.paymentDate}</td>
                                                     <td>
                                                         <span class="fw-semibold">${p.paidBy.fullName}</span>
@@ -510,6 +570,9 @@
                                         </tbody>
                                     </table>
                                 </div>
+                                <div id="noPaymentsMatchMsg" class="text-center text-muted p-3 small d-none">
+                                    No payments match the selected filters.
+                                </div>
                             </c:otherwise>
                         </c:choose>
                     </div>
@@ -522,10 +585,55 @@
                             <i class="bi bi-list-ul text-primary"></i>
                             <span class="fw-bold">Group Expenses</span>
                         </div>
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill px-3 py-1">
+                        <span id="expensesCountBadge" class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill px-3 py-1">
                             ${expenses.size()} item(s)
                         </span>
                     </div>
+                    <c:if test="${not empty expenses}">
+                        <div class="p-3 bg-light border-bottom">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-12 col-md-4">
+                                    <input type="text" id="expenseSearchInput" class="form-control form-control-sm"
+                                           placeholder="Search expense title or payer...">
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <select id="expenseMemberFilter" class="form-select form-select-sm">
+                                        <option value="">All Members</option>
+                                        <c:forEach var="m" items="${members}">
+                                            <option value="${m.user.id}">${m.user.fullName}</option>
+                                        </c:forEach>
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <select id="expenseModeFilter" class="form-select form-select-sm">
+                                        <option value="">All Sources</option>
+                                        <option value="MEMBER_DIRECT">Member Direct</option>
+                                        <option value="GROUP_ONLINE">Online Pool</option>
+                                        <option value="GROUP_CASH">Cash Pool</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 col-md-3">
+                                    <select id="expenseSortSelect" class="form-select form-select-sm">
+                                        <option value="date_desc">Date: Newest</option>
+                                        <option value="date_asc">Date: Oldest</option>
+                                        <option value="amt_desc">Amount: High to Low</option>
+                                        <option value="amt_asc">Amount: Low to High</option>
+                                    </select>
+                                </div>
+                                <div class="col-5 col-md-4">
+                                    <input type="date" id="expenseFromDate" class="form-control form-control-sm" title="From Date">
+                                </div>
+                                <div class="col-5 col-md-4">
+                                    <input type="date" id="expenseToDate" class="form-control form-control-sm" title="To Date">
+                                </div>
+                                <div class="col-2 col-md-4 d-grid">
+                                    <button type="button" id="resetExpenseFilters" class="btn btn-outline-secondary btn-sm">
+                                        Reset Filters
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </c:if>
                     <div class="card-body p-0">
                         <c:choose>
                             <c:when test="${empty expenses}">
@@ -547,9 +655,15 @@
                                                 <th class="text-center pe-3">Action</th>
                                             </tr>
                                         </thead>
-                                        <tbody>
-                                            <c:forEach var="exp" items="${expenses}">
-                                                <tr>
+                                        <tbody id="expensesTableBody">
+                                            <c:forEach var="exp" items="${expenses}" varStatus="est">
+                                                <tr class="expense-row"
+                                                    data-date="${exp.expenseDate}"
+                                                    data-amount="${exp.amount}"
+                                                    data-source="${exp.paymentSource}"
+                                                    data-paid-by="${exp.paidBy != null ? exp.paidBy.id : ''}"
+                                                    data-text="${fn:escapeXml(fn:toLowerCase(exp.title))} ${exp.paidBy != null ? fn:escapeXml(fn:toLowerCase(exp.paidBy.fullName)) : ''}"
+                                                    data-order="${est.index}">
                                                     <td class="ps-3 text-nowrap small text-muted">${exp.expenseDate}</td>
                                                     <td class="fw-semibold">${exp.title}</td>
                                                     <td>
@@ -607,6 +721,9 @@
                                         </tbody>
                                     </table>
                                 </div>
+                                <div id="noExpensesMatchMsg" class="text-center text-muted p-3 small d-none">
+                                    No expenses match the selected filters.
+                                </div>
                             </c:otherwise>
                         </c:choose>
                     </div>
@@ -616,8 +733,157 @@
     </div>
 </main>
 
+<!-- Delete Group Confirmation Modal -->
+<c:if test="${group.createdBy.id == sessionScope.currentUser.id || sessionScope.currentUser.role == 'ADMIN'}">
+    <div class="modal fade" id="deleteGroupDetailsModal" tabindex="-1" aria-labelledby="deleteGroupDetailsModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title fw-bold" id="deleteGroupDetailsModalLabel">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>Delete Group
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form action="${pageContext.request.contextPath}/group-details" method="post">
+                    <div class="modal-body p-4">
+                        <input type="hidden" name="action" value="deleteGroup">
+                        <input type="hidden" name="groupId" value="${group.id}">
+                        <p class="mb-2">
+                            Are you sure you want to permanently delete <strong>${group.name}</strong>?
+                        </p>
+                        <div class="alert alert-warning small mb-0">
+                            <i class="bi bi-info-circle-fill me-1"></i>
+                            This permanently removes all group members, expenses, splits, and "Paid To" payment records. This action cannot be undone.
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger btn-sm fw-semibold">
+                            <i class="bi bi-trash me-1"></i> Delete Permanently
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</c:if>
+
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+    function setupTableFilterSort(cfg) {
+        const tbody = document.getElementById(cfg.tbodyId);
+        if (!tbody) return;
+        const searchEl = document.getElementById(cfg.searchId);
+        const memberEl = document.getElementById(cfg.memberId);
+        const modeEl = document.getElementById(cfg.modeId);
+        const fromEl = document.getElementById(cfg.fromId);
+        const toEl = document.getElementById(cfg.toId);
+        const sortEl = document.getElementById(cfg.sortId);
+        const resetEl = document.getElementById(cfg.resetId);
+        const badgeEl = document.getElementById(cfg.badgeId);
+        const emptyEl = document.getElementById(cfg.emptyId);
+
+        function run() {
+            const q = searchEl ? searchEl.value.trim().toLowerCase() : "";
+            const member = memberEl ? memberEl.value : "";
+            const mode = modeEl ? modeEl.value : "";
+            const fromDate = fromEl ? fromEl.value : "";
+            const toDate = toEl ? toEl.value : "";
+            const sortMode = sortEl ? sortEl.value : "date_desc";
+
+            const rows = Array.from(tbody.querySelectorAll("tr." + cfg.rowClass));
+            rows.sort((a, b) => {
+                const dA = a.getAttribute("data-date") || "";
+                const dB = b.getAttribute("data-date") || "";
+                const aA = parseFloat(a.getAttribute("data-amount") || "0");
+                const aB = parseFloat(b.getAttribute("data-amount") || "0");
+                const oA = parseInt(a.getAttribute("data-order") || "0", 10);
+                const oB = parseInt(b.getAttribute("data-order") || "0", 10);
+
+                if (sortMode === "date_asc") {
+                    const cmp = dA.localeCompare(dB);
+                    return cmp !== 0 ? cmp : oB - oA;
+                }
+                if (sortMode === "amt_desc") return aB - aA;
+                if (sortMode === "amt_asc") return aA - aB;
+                const cmp = dB.localeCompare(dA);
+                return cmp !== 0 ? cmp : oA - oB;
+            });
+
+            let visible = 0;
+            rows.forEach(row => {
+                const text = row.getAttribute("data-text") || "";
+                const date = row.getAttribute("data-date") || "";
+                const rowMode = row.getAttribute(cfg.modeAttr) || "";
+                const paidBy = row.getAttribute("data-paid-by") || "";
+                const paidTo = row.getAttribute("data-paid-to") || "";
+
+                const matchQ = !q || text.indexOf(q) !== -1;
+                const matchMember = !member || paidBy === member || paidTo === member;
+                const matchMode = !mode || rowMode === mode;
+                const matchFrom = !fromDate || date >= fromDate;
+                const matchTo = !toDate || date <= toDate;
+
+                const show = matchQ && matchMember && matchMode && matchFrom && matchTo;
+                row.classList.toggle("d-none", !show);
+                if (show) visible++;
+                tbody.appendChild(row);
+            });
+
+            if (badgeEl) badgeEl.textContent = visible + " " + cfg.unitLabel;
+            if (emptyEl) emptyEl.classList.toggle("d-none", visible > 0);
+        }
+
+        [searchEl, fromEl, toEl].forEach(el => {
+            if (el) el.addEventListener("input", run);
+        });
+        [memberEl, modeEl, sortEl].forEach(el => {
+            if (el) el.addEventListener("change", run);
+        });
+        if (resetEl) {
+            resetEl.addEventListener("click", function () {
+                if (searchEl) searchEl.value = "";
+                if (memberEl) memberEl.value = "";
+                if (modeEl) modeEl.value = "";
+                if (fromEl) fromEl.value = "";
+                if (toEl) toEl.value = "";
+                if (sortEl) sortEl.value = "date_desc";
+                run();
+            });
+        }
+    }
+
+    setupTableFilterSort({
+        tbodyId: "paymentsTableBody",
+        rowClass: "payment-row",
+        searchId: "paymentSearchInput",
+        memberId: "paymentMemberFilter",
+        modeId: "paymentModeFilter",
+        modeAttr: "data-mode",
+        fromId: "paymentFromDate",
+        toId: "paymentToDate",
+        sortId: "paymentSortSelect",
+        resetId: "resetPaymentFilters",
+        badgeId: "paymentsCountBadge",
+        emptyId: "noPaymentsMatchMsg",
+        unitLabel: "payment(s)"
+    });
+
+    setupTableFilterSort({
+        tbodyId: "expensesTableBody",
+        rowClass: "expense-row",
+        searchId: "expenseSearchInput",
+        memberId: "expenseMemberFilter",
+        modeId: "expenseModeFilter",
+        modeAttr: "data-source",
+        fromId: "expenseFromDate",
+        toId: "expenseToDate",
+        sortId: "expenseSortSelect",
+        resetId: "resetExpenseFilters",
+        badgeId: "expensesCountBadge",
+        emptyId: "noExpensesMatchMsg",
+        unitLabel: "item(s)"
+    });
     const paymentForm = document.getElementById("recordPaymentForm");
     const paidBySelect = document.getElementById("paidByUserId");
     const paidToSelect = document.getElementById("paidToUserId");

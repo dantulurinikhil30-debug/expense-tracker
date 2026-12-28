@@ -58,6 +58,10 @@ public class AuthFilter implements Filter {
                 path.equals("/login.jsp") ||
                 path.equals("/register") ||
                 path.equals("/register.jsp") ||
+                path.equals("/forgot-password") ||
+                path.equals("/forgot-password.jsp") ||
+                path.equals("/reset-password") ||
+                path.equals("/reset-password.jsp") ||
                 path.equals("/logout");
 
         if (isPublicResource) {

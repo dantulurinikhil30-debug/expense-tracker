@@ -9,6 +9,7 @@ import com.expensetracker.model.GroupExpenseSplit;
 import com.expensetracker.model.GroupMember;
 import com.expensetracker.model.GroupPayment;
 import com.expensetracker.model.PaymentSource;
+import com.expensetracker.model.Role;
 import com.expensetracker.model.SplitType;
 import com.expensetracker.model.User;
 import com.expensetracker.util.HibernateUtil;
@@ -544,6 +545,65 @@ public class GroupDao {
     }
 
     /**
+     * Permanently deletes an ExpenseGroup and all child records (splits, expenses, payments, members)
+     * in a single transaction. Allowed only for the group creator or an ADMIN.
+     */
+    public ActionResult deleteGroup(Long groupId, User requestingUser) {
+        if (groupId == null || requestingUser == null) {
+            return new ActionResult(false, "Invalid delete group request.");
+        }
+
+        Transaction tx = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            tx = session.beginTransaction();
+
+            ExpenseGroup group = session.get(ExpenseGroup.class, groupId, LockMode.PESSIMISTIC_WRITE);
+            if (group == null) {
+                return new ActionResult(false, "Group not found.");
+            }
+
+            boolean isCreator = group.getCreatedBy() != null
+                    && group.getCreatedBy().getId().equals(requestingUser.getId());
+            boolean isAdmin = requestingUser.getRole() == Role.ADMIN;
+            if (!isCreator && !isAdmin) {
+                return new ActionResult(false, "Unauthorized: only the group creator or an admin can delete this group.");
+            }
+
+            String groupName = group.getName();
+
+            session.createMutationQuery(
+                    "DELETE FROM GroupExpenseSplit s WHERE s.groupExpense.id IN " +
+                    "(SELECT e.id FROM GroupExpense e WHERE e.group.id = :groupId)")
+                    .setParameter("groupId", groupId)
+                    .executeUpdate();
+
+            session.createMutationQuery("DELETE FROM GroupExpense e WHERE e.group.id = :groupId")
+                    .setParameter("groupId", groupId)
+                    .executeUpdate();
+
+            session.createMutationQuery("DELETE FROM GroupPayment p WHERE p.group.id = :groupId")
+                    .setParameter("groupId", groupId)
+                    .executeUpdate();
+
+            session.createMutationQuery("DELETE FROM GroupMember m WHERE m.group.id = :groupId")
+                    .setParameter("groupId", groupId)
+                    .executeUpdate();
+
+            session.createMutationQuery("DELETE FROM ExpenseGroup g WHERE g.id = :groupId")
+                    .setParameter("groupId", groupId)
+                    .executeUpdate();
+
+            tx.commit();
+            return new ActionResult(true, "Group '" + groupName + "' and all its records have been deleted.");
+        } catch (Exception e) {
+            if (tx != null && tx.isActive()) {
+                tx.rollback();
+            }
+            return new ActionResult(false, "Failed to delete group: " + e.getMessage());
+        }
+    }
+
+    /**
      * Returns summary cards for all groups the user belongs to.
      */
     public List<GroupSummaryDto> findGroupsForUser(Long userId) {
@@ -574,6 +634,7 @@ public class GroupDao {
                         g.getId(),
                         g.getName(),
                         g.getDescription(),
+                        g.getCreatedBy().getId(),
                         g.getCreatedBy().getFullName(),
                         g.getCreatedAt(),
                         memberCount != null ? memberCount.intValue() : 0,

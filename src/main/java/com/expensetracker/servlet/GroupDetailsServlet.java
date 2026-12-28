@@ -243,6 +243,17 @@ public class GroupDetailsServlet extends HttpServlet {
                     break;
                 }
 
+                case "deleteGroup": {
+                    GroupDao.ActionResult result = groupDao.deleteGroup(groupId, sessionUser);
+                    if (result.isSuccess()) {
+                        resp.sendRedirect(req.getContextPath() + "/groups?success="
+                                + URLEncoder.encode(result.getMessage(), StandardCharsets.UTF_8));
+                    } else {
+                        redirectDetails(req, resp, groupId, false, result.getMessage());
+                    }
+                    break;
+                }
+
                 default:
                     resp.sendRedirect(req.getContextPath() + "/group-details?id=" + groupId);
             }

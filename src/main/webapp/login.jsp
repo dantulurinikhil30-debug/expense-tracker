@@ -50,8 +50,13 @@
                     </div>
 
                     <div class="mb-4">
-                        <label for="password" class="form-label fw-semibold">Password</label>
-                        <div class="input-group">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <label for="password" class="form-label fw-semibold mb-0">Password</label>
+                            <a href="${pageContext.request.contextPath}/forgot-password" class="small text-decoration-none">
+                                Forgot Password?
+                            </a>
+                        </div>
+                        <div class="input-group mt-1">
                             <span class="input-group-text bg-light text-muted"><i class="bi bi-lock"></i></span>
                             <input type="password" class="form-control" id="password" name="password"
                                    placeholder="Enter your password" required>

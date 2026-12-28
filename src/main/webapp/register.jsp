@@ -48,7 +48,7 @@
                             <div class="input-group">
                                 <span class="input-group-text bg-light text-muted"><i class="bi bi-lock"></i></span>
                                 <input type="password" class="form-control" id="password" name="password"
-                                       placeholder="At least 6 chars" minlength="6" required>
+                                       placeholder="At least 8 chars" minlength="8" required>
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -56,7 +56,7 @@
                             <div class="input-group">
                                 <span class="input-group-text bg-light text-muted"><i class="bi bi-shield-check"></i></span>
                                 <input type="password" class="form-control" id="confirmPassword" name="confirmPassword"
-                                       placeholder="Repeat password" minlength="6" required>
+                                       placeholder="Repeat password" minlength="8" required>
                             </div>
                         </div>
                     </div>

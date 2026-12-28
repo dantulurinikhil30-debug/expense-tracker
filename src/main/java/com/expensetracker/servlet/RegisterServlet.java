@@ -72,8 +72,8 @@ public class RegisterServlet extends HttpServlet {
             return;
         }
 
-        if (password == null || password.length() < 6) {
-            req.setAttribute("errorMessage", "Password must be at least 6 characters long.");
+        if (password == null || password.length() < 8) {
+            req.setAttribute("errorMessage", "Password must be at least 8 characters long.");
             req.getRequestDispatcher("/register.jsp").forward(req, resp);
             return;
         }
