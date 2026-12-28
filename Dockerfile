@@ -5,7 +5,9 @@ WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 
-RUN mvn package -DskipTests -Dmaven.wagon.http.retryHandler.count=5
+RUN mkdir -p /root/.m2 && echo '<settings><mirrors><mirror><id>google-maven-central</id><name>GCS Maven Central mirror</name><url>https://maven-central.storage-download.googleapis.com/maven2/</url><mirrorOf>central</mirrorOf></mirror></mirrors></settings>' > /root/.m2/settings.xml
+RUN mvn package -DskipTests
+
 # Stage 2: Run on Tomcat 10.1 (Jakarta EE 10) for Render / Hugging Face Spaces
 FROM tomcat:10.1-jdk17-temurin
 
