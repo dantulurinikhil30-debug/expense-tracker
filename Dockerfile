@@ -5,8 +5,7 @@ WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 
-RUN mvn clean package -DskipTests
-
+RUN mvn package -DskipTests -Dmaven.wagon.http.retryHandler.count=5
 # Stage 2: Run on Tomcat 10.1 (Jakarta EE 10) for Render / Hugging Face Spaces
 FROM tomcat:10.1-jdk17-temurin
 
