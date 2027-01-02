@@ -199,8 +199,8 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <c:forEach var="tx" items="${transactions}">
-                                        <tr>
+                                    <c:forEach var="tx" items="${transactions}" varStatus="txSt">
+                                        <tr class="${txSt.index >= 5 ? 'd-none transactions-extra-tx-row' : ''}">
                                             <td class="ps-4 fw-medium text-muted">
                                                 ${tx.transactionDate}
                                             </td>
@@ -275,6 +275,15 @@
                                 </tbody>
                             </table>
                         </div>
+                        <c:if test="${transactions.size() > 5}">
+                            <div class="text-center py-2 border-top bg-light">
+                                <button type="button" id="transactionsToggleBtn"
+                                        class="btn btn-outline-primary btn-sm px-4 rounded-pill fw-semibold"
+                                        data-extra-count="${transactions.size() - 5}">
+                                    Show More (${transactions.size() - 5} more)
+                                </button>
+                            </div>
+                        </c:if>
                     </c:when>
 
                     <c:otherwise>
@@ -295,5 +304,21 @@
 
     </div>
 </main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const btn = document.getElementById("transactionsToggleBtn");
+    if (!btn) return;
+    let expanded = false;
+    const extraCount = btn.getAttribute("data-extra-count") || "";
+    btn.addEventListener("click", function () {
+        expanded = !expanded;
+        document.querySelectorAll(".transactions-extra-tx-row").forEach(row => {
+            row.classList.toggle("d-none", !expanded);
+        });
+        btn.textContent = expanded ? "Show Less" : "Show More (" + extraCount + " more)";
+    });
+});
+</script>
 
 <jsp:include page="includes/footer.jsp"/>

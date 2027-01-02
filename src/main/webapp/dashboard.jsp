@@ -115,8 +115,13 @@
                 <div class="card balance-card card-total h-100">
                     <div class="card-body">
                         <div class="balance-title">Total Net Worth</div>
-                        <h2 class="balance-amount">
-                            ₹<fmt:formatNumber value="${user.totalBalance}" type="number" minFractionDigits="2" maxFractionDigits="2"/>
+                        <h2 class="balance-amount d-flex align-items-center gap-2">
+                            <span>₹<fmt:formatNumber value="${user.totalBalance}" type="number" minFractionDigits="2" maxFractionDigits="2"/></span>
+                            <button type="button" class="btn btn-link btn-sm text-white p-0"
+                                    data-bs-toggle="modal" data-bs-target="#editTotalBalanceModal"
+                                    title="Edit Total Balance" aria-label="Edit Total Balance">
+                                <i class="bi bi-pencil-square fs-6"></i>
+                            </button>
                         </h2>
                         <small class="opacity-75">Bank Balance + Cash Balance</small>
                     </div>
@@ -327,8 +332,8 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <c:forEach var="tx" items="${recentTransactions}">
-                                        <tr>
+                                    <c:forEach var="tx" items="${recentTransactions}" varStatus="txSt">
+                                        <tr class="${txSt.index >= 5 ? 'd-none dashboard-extra-tx-row' : ''}">
                                             <td class="ps-4 fw-medium text-muted">
                                                 ${tx.transactionDate}
                                             </td>
@@ -402,6 +407,15 @@
                                 </tbody>
                             </table>
                         </div>
+                        <c:if test="${recentTransactions.size() > 5}">
+                            <div class="text-center py-2 border-top bg-light">
+                                <button type="button" id="dashboardTxToggleBtn"
+                                        class="btn btn-outline-primary btn-sm px-4 rounded-pill fw-semibold"
+                                        data-extra-count="${recentTransactions.size() - 5}">
+                                    Show More (${recentTransactions.size() - 5} more)
+                                </button>
+                            </div>
+                        </c:if>
                     </c:when>
 
                     <c:otherwise>
@@ -424,6 +438,22 @@
 </main>
 
 <jsp:include page="includes/footer.jsp"/>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const btn = document.getElementById("dashboardTxToggleBtn");
+    if (!btn) return;
+    let expanded = false;
+    const extraCount = btn.getAttribute("data-extra-count") || "";
+    btn.addEventListener("click", function () {
+        expanded = !expanded;
+        document.querySelectorAll(".dashboard-extra-tx-row").forEach(row => {
+            row.classList.toggle("d-none", !expanded);
+        });
+        btn.textContent = expanded ? "Show Less" : "Show More (" + extraCount + " more)";
+    });
+});
+</script>
 
 <!-- Initialize Spending Chart if data is present -->
 <c:if test="${not empty categorySummaries}">

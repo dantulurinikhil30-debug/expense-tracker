@@ -73,6 +73,11 @@
                         <span class="fw-bold text-warning">
                             ₹<fmt:formatNumber value="${sessionScope.currentUser.totalBalance}" type="number" minFractionDigits="2" maxFractionDigits="2"/>
                         </span>
+                        <button type="button" class="btn btn-link btn-sm text-warning p-0 ms-2"
+                                data-bs-toggle="modal" data-bs-target="#editTotalBalanceModal"
+                                title="Edit Total Balance" aria-label="Edit Total Balance">
+                            <i class="bi bi-pencil-square"></i>
+                        </button>
                     </div>
 
                     <div class="d-flex align-items-center text-white">

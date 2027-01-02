@@ -283,6 +283,139 @@
             </div>
         </div>
 
+        <!-- My Group Budgets (Private to Logged-In Member) -->
+        <div class="card content-card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-piggy-bank-fill text-primary"></i>
+                    <span class="fw-bold">My Group Budgets</span>
+                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill">
+                        <i class="bi bi-lock-fill me-1"></i>Private to You
+                    </span>
+                </div>
+                <small class="text-muted">
+                    Tracks only your own expense shares in this group. Other members' budgets, splits, and "Paid To" transfers do not affect it.
+                </small>
+            </div>
+            <div class="card-body p-4">
+                <div class="row g-4">
+                    <!-- Add Group Budget Form -->
+                    <div class="col-12 col-lg-4">
+                        <form action="${pageContext.request.contextPath}/budgets" method="post" class="p-3 bg-light rounded-3 border">
+                            <input type="hidden" name="action" value="add">
+                            <input type="hidden" name="groupId" value="${group.id}">
+                            <h6 class="fw-bold mb-3">Set My Budget in ${group.name}</h6>
+
+                            <div class="mb-2">
+                                <label for="groupBudgetCatId" class="form-label fw-semibold small text-muted">Category</label>
+                                <select class="form-select form-select-sm" id="groupBudgetCatId" name="categoryId">
+                                    <option value="">Overall / All Categories</option>
+                                    <c:forEach var="cat" items="${expenseCategories}">
+                                        <option value="${cat.id}">${cat.name}</option>
+                                    </c:forEach>
+                                </select>
+                            </div>
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label for="groupBudgetPeriod" class="form-label fw-semibold small text-muted">Timeline</label>
+                                    <select class="form-select form-select-sm" id="groupBudgetPeriod" name="periodType" required>
+                                        <option value="DAILY">Daily</option>
+                                        <option value="WEEKLY">Weekly</option>
+                                        <option value="MONTHLY" selected>Monthly</option>
+                                        <option value="YEARLY">Yearly</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label for="groupBudgetAmount" class="form-label fw-semibold small text-muted">Limit (₹)</label>
+                                    <input type="number" step="0.01" min="0.01" class="form-control form-control-sm"
+                                           id="groupBudgetAmount" name="amount" value="" placeholder="0.00" required>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
+                                <i class="bi bi-plus-circle me-1"></i> Save My Group Budget
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- My Group Budgets List -->
+                    <div class="col-12 col-lg-8">
+                        <c:choose>
+                            <c:when test="${empty groupBudgets}">
+                                <div class="text-center text-muted py-4 small">
+                                    You haven't set any personal budgets for this group yet.
+                                </div>
+                            </c:when>
+                            <c:otherwise>
+                                <div class="row g-3">
+                                    <c:forEach var="gb" items="${groupBudgets}">
+                                        <div class="col-12 col-md-6">
+                                            <div class="p-3 border rounded-3 h-100">
+                                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                                    <div>
+                                                        <div class="fw-bold text-dark">${gb.categoryName}</div>
+                                                        <div class="small text-muted">${gb.periodType} (${gb.periodStart} to ${gb.periodEnd})</div>
+                                                    </div>
+                                                    <span class="badge ${gb.status == 'EXCEEDED' ? 'bg-danger' : (gb.status == 'WARNING' ? 'bg-warning text-dark' : 'bg-success')}">
+                                                        ${gb.status} (${gb.percentageUsed}%)
+                                                    </span>
+                                                </div>
+                                                <div class="progress mb-2" style="height: 8px;">
+                                                    <div class="progress-bar ${gb.status == 'EXCEEDED' ? 'bg-danger' : (gb.status == 'WARNING' ? 'bg-warning' : 'bg-success')}"
+                                                         role="progressbar"
+                                                         style="width: ${gb.progressBarWidth}%"
+                                                         aria-valuenow="${gb.progressBarWidth}" aria-valuemin="0" aria-valuemax="100"></div>
+                                                </div>
+                                                <div class="d-flex justify-content-between small text-muted mb-2">
+                                                    <span>Your Share: ₹<fmt:formatNumber value="${gb.spentAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/></span>
+                                                    <span>Limit: ₹<fmt:formatNumber value="${gb.budgetAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/></span>
+                                                </div>
+                                                <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                                                    <span class="small fw-semibold ${gb.remainingAmount < 0 ? 'text-danger' : 'text-success'}">
+                                                        <c:choose>
+                                                            <c:when test="${gb.remainingAmount < 0}">
+                                                                Exceeded by ₹<fmt:formatNumber value="${gb.exceededByAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/>
+                                                            </c:when>
+                                                            <c:otherwise>
+                                                                Remaining: ₹<fmt:formatNumber value="${gb.remainingAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/>
+                                                            </c:otherwise>
+                                                        </c:choose>
+                                                    </span>
+                                                    <div class="d-flex gap-1">
+                                                        <button type="button"
+                                                                class="btn btn-outline-primary btn-sm py-0 px-2 edit-group-budget-btn"
+                                                                data-budget-id="${gb.id}"
+                                                                data-category-id="${gb.categoryId != null ? gb.categoryId : ''}"
+                                                                data-period="${gb.periodType}"
+                                                                data-amount="${gb.budgetAmount}"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#editGroupBudgetModal"
+                                                                title="Edit">
+                                                            <i class="bi bi-pencil"></i>
+                                                        </button>
+                                                        <form action="${pageContext.request.contextPath}/budgets" method="post"
+                                                              onsubmit="return confirm('Delete this group budget?');">
+                                                            <input type="hidden" name="action" value="delete">
+                                                            <input type="hidden" name="groupId" value="${group.id}">
+                                                            <input type="hidden" name="budgetId" value="${gb.id}">
+                                                            <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" title="Delete">
+                                                                <i class="bi bi-trash"></i>
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </c:forEach>
+                                </div>
+                            </c:otherwise>
+                        </c:choose>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- 3. Forms Column (Record Payment + Add Expense) & History Column -->
         <div class="row g-4">
             <div class="col-12 col-lg-4 d-flex flex-column gap-4">
@@ -615,6 +748,11 @@
                                 <div id="noPaymentsMatchMsg" class="text-center text-muted p-3 small d-none">
                                     No payments match the selected filters.
                                 </div>
+                                <div id="paymentsShowMoreWrap" class="text-center py-2 border-top bg-light d-none">
+                                    <button type="button" id="paymentsShowMoreBtn" class="btn btn-outline-primary btn-sm px-4 rounded-pill fw-semibold">
+                                        Show More
+                                    </button>
+                                </div>
                             </c:otherwise>
                         </c:choose>
                     </div>
@@ -766,138 +904,10 @@
                                 <div id="noExpensesMatchMsg" class="text-center text-muted p-3 small d-none">
                                     No expenses match the selected filters.
                                 </div>
-                            </c:otherwise>
-                        </c:choose>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- 4. My Group Budgets (Private to Logged-In Member) -->
-        <div class="card content-card shadow-sm border-0 mt-4">
-            <div class="card-header bg-white py-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-piggy-bank-fill text-primary"></i>
-                    <span class="fw-bold">My Group Budgets</span>
-                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill">
-                        <i class="bi bi-lock-fill me-1"></i>Private to You
-                    </span>
-                </div>
-                <small class="text-muted">
-                    Tracks only your own expense shares in this group. Other members' budgets, splits, and "Paid To" transfers do not affect it.
-                </small>
-            </div>
-            <div class="card-body p-4">
-                <div class="row g-4">
-                    <!-- Add Group Budget Form -->
-                    <div class="col-12 col-lg-4">
-                        <form action="${pageContext.request.contextPath}/budgets" method="post" class="p-3 bg-light rounded-3 border">
-                            <input type="hidden" name="action" value="add">
-                            <input type="hidden" name="groupId" value="${group.id}">
-                            <h6 class="fw-bold mb-3">Set My Budget in ${group.name}</h6>
-
-                            <div class="mb-2">
-                                <label for="groupBudgetCatId" class="form-label fw-semibold small text-muted">Category</label>
-                                <select class="form-select form-select-sm" id="groupBudgetCatId" name="categoryId">
-                                    <option value="">Overall / All Categories</option>
-                                    <c:forEach var="cat" items="${expenseCategories}">
-                                        <option value="${cat.id}">${cat.name}</option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-
-                            <div class="row g-2 mb-3">
-                                <div class="col-6">
-                                    <label for="groupBudgetPeriod" class="form-label fw-semibold small text-muted">Timeline</label>
-                                    <select class="form-select form-select-sm" id="groupBudgetPeriod" name="periodType" required>
-                                        <option value="DAILY">Daily</option>
-                                        <option value="WEEKLY">Weekly</option>
-                                        <option value="MONTHLY" selected>Monthly</option>
-                                        <option value="YEARLY">Yearly</option>
-                                    </select>
-                                </div>
-                                <div class="col-6">
-                                    <label for="groupBudgetAmount" class="form-label fw-semibold small text-muted">Limit (₹)</label>
-                                    <input type="number" step="0.01" min="0.01" class="form-control form-control-sm"
-                                           id="groupBudgetAmount" name="amount" value="" placeholder="0.00" required>
-                                </div>
-                            </div>
-
-                            <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
-                                <i class="bi bi-plus-circle me-1"></i> Save My Group Budget
-                            </button>
-                        </form>
-                    </div>
-
-                    <!-- My Group Budgets List -->
-                    <div class="col-12 col-lg-8">
-                        <c:choose>
-                            <c:when test="${empty groupBudgets}">
-                                <div class="text-center text-muted py-4 small">
-                                    You haven't set any personal budgets for this group yet.
-                                </div>
-                            </c:when>
-                            <c:otherwise>
-                                <div class="row g-3">
-                                    <c:forEach var="gb" items="${groupBudgets}">
-                                        <div class="col-12 col-md-6">
-                                            <div class="p-3 border rounded-3 h-100">
-                                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                                    <div>
-                                                        <div class="fw-bold text-dark">${gb.categoryName}</div>
-                                                        <div class="small text-muted">${gb.periodType} (${gb.periodStart} to ${gb.periodEnd})</div>
-                                                    </div>
-                                                    <span class="badge ${gb.status == 'EXCEEDED' ? 'bg-danger' : (gb.status == 'WARNING' ? 'bg-warning text-dark' : 'bg-success')}">
-                                                        ${gb.status} (${gb.percentageUsed}%)
-                                                    </span>
-                                                </div>
-                                                <div class="progress mb-2" style="height: 8px;">
-                                                    <div class="progress-bar ${gb.status == 'EXCEEDED' ? 'bg-danger' : (gb.status == 'WARNING' ? 'bg-warning' : 'bg-success')}"
-                                                         role="progressbar"
-                                                         style="width: ${gb.progressBarWidth}%"
-                                                         aria-valuenow="${gb.progressBarWidth}" aria-valuemin="0" aria-valuemax="100"></div>
-                                                </div>
-                                                <div class="d-flex justify-content-between small text-muted mb-2">
-                                                    <span>Your Share: ₹<fmt:formatNumber value="${gb.spentAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/></span>
-                                                    <span>Limit: ₹<fmt:formatNumber value="${gb.budgetAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/></span>
-                                                </div>
-                                                <div class="d-flex justify-content-between align-items-center pt-2 border-top">
-                                                    <span class="small fw-semibold ${gb.remainingAmount < 0 ? 'text-danger' : 'text-success'}">
-                                                        <c:choose>
-                                                            <c:when test="${gb.remainingAmount < 0}">
-                                                                Exceeded by ₹<fmt:formatNumber value="${gb.exceededByAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/>
-                                                            </c:when>
-                                                            <c:otherwise>
-                                                                Remaining: ₹<fmt:formatNumber value="${gb.remainingAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/>
-                                                            </c:otherwise>
-                                                        </c:choose>
-                                                    </span>
-                                                    <div class="d-flex gap-1">
-                                                        <button type="button"
-                                                                class="btn btn-outline-primary btn-sm py-0 px-2 edit-group-budget-btn"
-                                                                data-budget-id="${gb.id}"
-                                                                data-category-id="${gb.categoryId != null ? gb.categoryId : ''}"
-                                                                data-period="${gb.periodType}"
-                                                                data-amount="${gb.budgetAmount}"
-                                                                data-bs-toggle="modal"
-                                                                data-bs-target="#editGroupBudgetModal"
-                                                                title="Edit">
-                                                            <i class="bi bi-pencil"></i>
-                                                        </button>
-                                                        <form action="${pageContext.request.contextPath}/budgets" method="post"
-                                                              onsubmit="return confirm('Delete this group budget?');">
-                                                            <input type="hidden" name="action" value="delete">
-                                                            <input type="hidden" name="groupId" value="${group.id}">
-                                                            <input type="hidden" name="budgetId" value="${gb.id}">
-                                                            <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" title="Delete">
-                                                                <i class="bi bi-trash"></i>
-                                                            </button>
-                                                        </form>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </c:forEach>
+                                <div id="expensesShowMoreWrap" class="text-center py-2 border-top bg-light d-none">
+                                    <button type="button" id="expensesShowMoreBtn" class="btn btn-outline-primary btn-sm px-4 rounded-pill fw-semibold">
+                                        Show More
+                                    </button>
                                 </div>
                             </c:otherwise>
                         </c:choose>
@@ -1020,6 +1030,10 @@ document.addEventListener("DOMContentLoaded", function () {
         const resetEl = document.getElementById(cfg.resetId);
         const badgeEl = document.getElementById(cfg.badgeId);
         const emptyEl = document.getElementById(cfg.emptyId);
+        const showMoreWrap = document.getElementById(cfg.showMoreWrapId);
+        const showMoreBtn = document.getElementById(cfg.showMoreBtnId);
+        const PAGE_LIMIT = 5;
+        let expanded = false;
 
         function run() {
             const q = searchEl ? searchEl.value.trim().toLowerCase() : "";
@@ -1048,7 +1062,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 return cmp !== 0 ? cmp : oA - oB;
             });
 
-            let visible = 0;
+            let matched = 0;
             rows.forEach(row => {
                 const text = row.getAttribute("data-text") || "";
                 const date = row.getAttribute("data-date") || "";
@@ -1062,16 +1076,37 @@ document.addEventListener("DOMContentLoaded", function () {
                 const matchFrom = !fromDate || date >= fromDate;
                 const matchTo = !toDate || date <= toDate;
 
-                const show = matchQ && matchMember && matchMode && matchFrom && matchTo;
-                row.classList.toggle("d-none", !show);
-                if (show) visible++;
+                const matches = matchQ && matchMember && matchMode && matchFrom && matchTo;
+                if (matches) {
+                    matched++;
+                    const withinLimit = expanded || matched <= PAGE_LIMIT;
+                    row.classList.toggle("d-none", !withinLimit);
+                } else {
+                    row.classList.add("d-none");
+                }
                 tbody.appendChild(row);
             });
 
-            if (badgeEl) badgeEl.textContent = visible + " " + cfg.unitLabel;
-            if (emptyEl) emptyEl.classList.toggle("d-none", visible > 0);
+            if (badgeEl) badgeEl.textContent = matched + " " + cfg.unitLabel;
+            if (emptyEl) emptyEl.classList.toggle("d-none", matched > 0);
+            if (showMoreWrap && showMoreBtn) {
+                if (matched > PAGE_LIMIT) {
+                    showMoreWrap.classList.remove("d-none");
+                    showMoreBtn.textContent = expanded
+                        ? "Show Less"
+                        : "Show More (" + (matched - PAGE_LIMIT) + " more)";
+                } else {
+                    showMoreWrap.classList.add("d-none");
+                }
+            }
         }
 
+        if (showMoreBtn) {
+            showMoreBtn.addEventListener("click", function () {
+                expanded = !expanded;
+                run();
+            });
+        }
         [searchEl, fromEl, toEl].forEach(el => {
             if (el) el.addEventListener("input", run);
         });
@@ -1086,9 +1121,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (fromEl) fromEl.value = "";
                 if (toEl) toEl.value = "";
                 if (sortEl) sortEl.value = "date_desc";
+                expanded = false;
                 run();
             });
         }
+        run();
     }
 
     setupTableFilterSort({
@@ -1104,6 +1141,8 @@ document.addEventListener("DOMContentLoaded", function () {
         resetId: "resetPaymentFilters",
         badgeId: "paymentsCountBadge",
         emptyId: "noPaymentsMatchMsg",
+        showMoreWrapId: "paymentsShowMoreWrap",
+        showMoreBtnId: "paymentsShowMoreBtn",
         unitLabel: "payment(s)"
     });
 
@@ -1120,6 +1159,8 @@ document.addEventListener("DOMContentLoaded", function () {
         resetId: "resetExpenseFilters",
         badgeId: "expensesCountBadge",
         emptyId: "noExpensesMatchMsg",
+        showMoreWrapId: "expensesShowMoreWrap",
+        showMoreBtnId: "expensesShowMoreBtn",
         unitLabel: "item(s)"
     });
     const paymentForm = document.getElementById("recordPaymentForm");

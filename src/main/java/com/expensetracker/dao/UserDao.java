@@ -14,6 +14,7 @@ import org.hibernate.Transaction;
 import org.hibernate.query.Query;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -225,6 +226,43 @@ public class UserDao {
                 tx.rollback();
             }
             throw new RuntimeException("Failed to delete user and all data: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Updates a user's total balance by adjusting bank/cash while keeping both non-negative
+     * and without altering any existing transactions, group expenses, or budgets.
+     */
+    public User updateTotalBalance(Long userId, BigDecimal newTotalBalance) {
+        if (userId == null || newTotalBalance == null || newTotalBalance.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Total balance cannot be negative.");
+        }
+        BigDecimal targetTotal = newTotalBalance.setScale(2, RoundingMode.HALF_UP);
+        Transaction tx = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            tx = session.beginTransaction();
+            User user = session.get(User.class, userId);
+            if (user == null) {
+                throw new IllegalArgumentException("User not found.");
+            }
+            BigDecimal currentBank = user.getBankBalance();
+            BigDecimal currentCash = user.getCashBalance();
+            BigDecimal delta = targetTotal.subtract(currentBank.add(currentCash));
+            BigDecimal newBank = currentBank.add(delta);
+            if (newBank.compareTo(BigDecimal.ZERO) >= 0) {
+                user.setBankBalance(newBank.setScale(2, RoundingMode.HALF_UP));
+            } else {
+                user.setBankBalance(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+                user.setCashBalance(targetTotal);
+            }
+            session.merge(user);
+            tx.commit();
+            return user;
+        } catch (Exception e) {
+            if (tx != null && tx.isActive()) {
+                tx.rollback();
+            }
+            throw new RuntimeException("Failed to update total balance: " + e.getMessage(), e);
         }
     }
 
