@@ -65,11 +65,25 @@ public class CategoryDao {
 
     public boolean isCategoryUsed(Long categoryId) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            Query<Long> query = session.createQuery(
-                    "SELECT COUNT(t) FROM Transaction t WHERE t.category.id = :categoryId", Long.class);
-            query.setParameter("categoryId", categoryId);
-            Long count = query.uniqueResult();
-            return count != null && count > 0;
+            Long txCount = session.createQuery(
+                    "SELECT COUNT(t) FROM Transaction t WHERE t.category.id = :categoryId", Long.class)
+                    .setParameter("categoryId", categoryId)
+                    .uniqueResult();
+            if (txCount != null && txCount > 0) {
+                return true;
+            }
+            Long budgetCount = session.createQuery(
+                    "SELECT COUNT(b) FROM Budget b WHERE b.category.id = :categoryId", Long.class)
+                    .setParameter("categoryId", categoryId)
+                    .uniqueResult();
+            if (budgetCount != null && budgetCount > 0) {
+                return true;
+            }
+            Long groupExpCount = session.createQuery(
+                    "SELECT COUNT(ge) FROM GroupExpense ge WHERE ge.category.id = :categoryId", Long.class)
+                    .setParameter("categoryId", categoryId)
+                    .uniqueResult();
+            return groupExpCount != null && groupExpCount > 0;
         } catch (Exception e) {
             e.printStackTrace();
             return true; // fail safe: assume used to prevent accidental foreign key error

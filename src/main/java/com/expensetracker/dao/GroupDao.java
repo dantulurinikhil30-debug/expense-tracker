@@ -3,6 +3,7 @@ package com.expensetracker.dao;
 import com.expensetracker.dto.GroupMemberSummary;
 import com.expensetracker.dto.GroupSummaryDto;
 import com.expensetracker.dto.SettlementTransfer;
+import com.expensetracker.model.Category;
 import com.expensetracker.model.ExpenseGroup;
 import com.expensetracker.model.GroupExpense;
 import com.expensetracker.model.GroupExpenseSplit;
@@ -335,13 +336,19 @@ public class GroupDao {
         return addGroupExpense(groupId, paidByUserId, PaymentSource.MEMBER_DIRECT, title, amount, date, splitTypeStr, customShares);
     }
 
+    public ActionResult addGroupExpense(Long groupId, Long paidByUserId, PaymentSource paymentSource,
+                                        String title, BigDecimal amount, LocalDate date, String splitTypeStr,
+                                        Map<Long, BigDecimal> customShares) {
+        return addGroupExpense(groupId, paidByUserId, paymentSource, title, amount, date, splitTypeStr, customShares, null);
+    }
+
     /**
      * Adds a shared expense to the group funded either by a member directly (MEMBER_DIRECT)
      * or from the shared group pool (GROUP_ONLINE / GROUP_CASH), and creates GroupExpenseSplit rows.
      */
     public ActionResult addGroupExpense(Long groupId, Long paidByUserId, PaymentSource paymentSource,
                                         String title, BigDecimal amount, LocalDate date, String splitTypeStr,
-                                        Map<Long, BigDecimal> customShares) {
+                                        Map<Long, BigDecimal> customShares, Long categoryId) {
         if (groupId == null) {
             return new ActionResult(false, "Invalid group.");
         }
@@ -423,6 +430,12 @@ public class GroupDao {
                     date,
                     splitType
             );
+            if (categoryId != null) {
+                Category category = session.get(Category.class, categoryId);
+                if (category != null) {
+                    expense.setCategory(category);
+                }
+            }
             session.persist(expense);
 
             if (splitType == SplitType.EQUAL) {
@@ -582,6 +595,10 @@ public class GroupDao {
                     .executeUpdate();
 
             session.createMutationQuery("DELETE FROM GroupPayment p WHERE p.group.id = :groupId")
+                    .setParameter("groupId", groupId)
+                    .executeUpdate();
+
+            session.createMutationQuery("DELETE FROM Budget b WHERE b.group.id = :groupId")
                     .setParameter("groupId", groupId)
                     .executeUpdate();
 

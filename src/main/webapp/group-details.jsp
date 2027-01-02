@@ -86,6 +86,38 @@
             </div>
         </c:if>
 
+        <!-- My Group Budget Alerts Banner -->
+        <c:if test="${not empty groupBudgetAlerts}">
+            <div class="mb-4 d-flex flex-column gap-2">
+                <c:forEach var="gba" items="${groupBudgetAlerts}">
+                    <c:choose>
+                        <c:when test="${gba.status == 'EXCEEDED'}">
+                            <div class="alert alert-danger d-flex align-items-center shadow-sm mb-0 py-2">
+                                <i class="bi bi-exclamation-octagon-fill me-2"></i>
+                                <div>
+                                    <strong>My Group Budget Alert:</strong> Your ${gba.periodType} <strong>${gba.categoryName}</strong> budget in this group exceeded by
+                                    <strong>₹<fmt:formatNumber value="${gba.exceededByAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/></strong>
+                                    (Your Share: ₹<fmt:formatNumber value="${gba.spentAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/> /
+                                    ₹<fmt:formatNumber value="${gba.budgetAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/>).
+                                </div>
+                            </div>
+                        </c:when>
+                        <c:otherwise>
+                            <div class="alert alert-warning d-flex align-items-center shadow-sm mb-0 py-2">
+                                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                                <div>
+                                    <strong>My Group Budget Warning:</strong> Your ${gba.periodType} <strong>${gba.categoryName}</strong> budget in this group is at
+                                    <strong>${gba.percentageUsed}%</strong>
+                                    (Your Share: ₹<fmt:formatNumber value="${gba.spentAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/> /
+                                    ₹<fmt:formatNumber value="${gba.budgetAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/>).
+                                </div>
+                            </div>
+                        </c:otherwise>
+                    </c:choose>
+                </c:forEach>
+            </div>
+        </c:if>
+
         <!-- 1. Group Summary Row (4 Cards) -->
         <div class="row g-3 mb-4">
             <div class="col-12 col-sm-6 col-xl-3">
@@ -360,6 +392,16 @@
                                 <label for="expenseTitle" class="form-label fw-semibold small text-muted">What For <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control" id="expenseTitle" name="title"
                                        placeholder="e.g., Dinner at Beach Shack, Cab, Hotel" maxlength="150" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="expenseCategoryId" class="form-label fw-semibold small text-muted">Category <span class="fw-normal">(Optional)</span></label>
+                                <select class="form-select form-select-sm" id="expenseCategoryId" name="categoryId">
+                                    <option value="">General / Uncategorized</option>
+                                    <c:forEach var="cat" items="${expenseCategories}">
+                                        <option value="${cat.id}">${cat.name}</option>
+                                    </c:forEach>
+                                </select>
                             </div>
 
                             <div class="row g-2 mb-3">
@@ -730,8 +772,192 @@
                 </div>
             </div>
         </div>
+
+        <!-- 4. My Group Budgets (Private to Logged-In Member) -->
+        <div class="card content-card shadow-sm border-0 mt-4">
+            <div class="card-header bg-white py-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-piggy-bank-fill text-primary"></i>
+                    <span class="fw-bold">My Group Budgets</span>
+                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill">
+                        <i class="bi bi-lock-fill me-1"></i>Private to You
+                    </span>
+                </div>
+                <small class="text-muted">
+                    Tracks only your own expense shares in this group. Other members' budgets, splits, and "Paid To" transfers do not affect it.
+                </small>
+            </div>
+            <div class="card-body p-4">
+                <div class="row g-4">
+                    <!-- Add Group Budget Form -->
+                    <div class="col-12 col-lg-4">
+                        <form action="${pageContext.request.contextPath}/budgets" method="post" class="p-3 bg-light rounded-3 border">
+                            <input type="hidden" name="action" value="add">
+                            <input type="hidden" name="groupId" value="${group.id}">
+                            <h6 class="fw-bold mb-3">Set My Budget in ${group.name}</h6>
+
+                            <div class="mb-2">
+                                <label for="groupBudgetCatId" class="form-label fw-semibold small text-muted">Category</label>
+                                <select class="form-select form-select-sm" id="groupBudgetCatId" name="categoryId">
+                                    <option value="">Overall / All Categories</option>
+                                    <c:forEach var="cat" items="${expenseCategories}">
+                                        <option value="${cat.id}">${cat.name}</option>
+                                    </c:forEach>
+                                </select>
+                            </div>
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label for="groupBudgetPeriod" class="form-label fw-semibold small text-muted">Timeline</label>
+                                    <select class="form-select form-select-sm" id="groupBudgetPeriod" name="periodType" required>
+                                        <option value="DAILY">Daily</option>
+                                        <option value="WEEKLY">Weekly</option>
+                                        <option value="MONTHLY" selected>Monthly</option>
+                                        <option value="YEARLY">Yearly</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label for="groupBudgetAmount" class="form-label fw-semibold small text-muted">Limit (₹)</label>
+                                    <input type="number" step="0.01" min="0.01" class="form-control form-control-sm"
+                                           id="groupBudgetAmount" name="amount" value="" placeholder="0.00" required>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
+                                <i class="bi bi-plus-circle me-1"></i> Save My Group Budget
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- My Group Budgets List -->
+                    <div class="col-12 col-lg-8">
+                        <c:choose>
+                            <c:when test="${empty groupBudgets}">
+                                <div class="text-center text-muted py-4 small">
+                                    You haven't set any personal budgets for this group yet.
+                                </div>
+                            </c:when>
+                            <c:otherwise>
+                                <div class="row g-3">
+                                    <c:forEach var="gb" items="${groupBudgets}">
+                                        <div class="col-12 col-md-6">
+                                            <div class="p-3 border rounded-3 h-100">
+                                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                                    <div>
+                                                        <div class="fw-bold text-dark">${gb.categoryName}</div>
+                                                        <div class="small text-muted">${gb.periodType} (${gb.periodStart} to ${gb.periodEnd})</div>
+                                                    </div>
+                                                    <span class="badge ${gb.status == 'EXCEEDED' ? 'bg-danger' : (gb.status == 'WARNING' ? 'bg-warning text-dark' : 'bg-success')}">
+                                                        ${gb.status} (${gb.percentageUsed}%)
+                                                    </span>
+                                                </div>
+                                                <div class="progress mb-2" style="height: 8px;">
+                                                    <div class="progress-bar ${gb.status == 'EXCEEDED' ? 'bg-danger' : (gb.status == 'WARNING' ? 'bg-warning' : 'bg-success')}"
+                                                         role="progressbar"
+                                                         style="width: ${gb.progressBarWidth}%"
+                                                         aria-valuenow="${gb.progressBarWidth}" aria-valuemin="0" aria-valuemax="100"></div>
+                                                </div>
+                                                <div class="d-flex justify-content-between small text-muted mb-2">
+                                                    <span>Your Share: ₹<fmt:formatNumber value="${gb.spentAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/></span>
+                                                    <span>Limit: ₹<fmt:formatNumber value="${gb.budgetAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/></span>
+                                                </div>
+                                                <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                                                    <span class="small fw-semibold ${gb.remainingAmount < 0 ? 'text-danger' : 'text-success'}">
+                                                        <c:choose>
+                                                            <c:when test="${gb.remainingAmount < 0}">
+                                                                Exceeded by ₹<fmt:formatNumber value="${gb.exceededByAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/>
+                                                            </c:when>
+                                                            <c:otherwise>
+                                                                Remaining: ₹<fmt:formatNumber value="${gb.remainingAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/>
+                                                            </c:otherwise>
+                                                        </c:choose>
+                                                    </span>
+                                                    <div class="d-flex gap-1">
+                                                        <button type="button"
+                                                                class="btn btn-outline-primary btn-sm py-0 px-2 edit-group-budget-btn"
+                                                                data-budget-id="${gb.id}"
+                                                                data-category-id="${gb.categoryId != null ? gb.categoryId : ''}"
+                                                                data-period="${gb.periodType}"
+                                                                data-amount="${gb.budgetAmount}"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#editGroupBudgetModal"
+                                                                title="Edit">
+                                                            <i class="bi bi-pencil"></i>
+                                                        </button>
+                                                        <form action="${pageContext.request.contextPath}/budgets" method="post"
+                                                              onsubmit="return confirm('Delete this group budget?');">
+                                                            <input type="hidden" name="action" value="delete">
+                                                            <input type="hidden" name="groupId" value="${group.id}">
+                                                            <input type="hidden" name="budgetId" value="${gb.id}">
+                                                            <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" title="Delete">
+                                                                <i class="bi bi-trash"></i>
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </c:forEach>
+                                </div>
+                            </c:otherwise>
+                        </c:choose>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </main>
+
+<!-- Edit Group Budget Modal -->
+<div class="modal fade" id="editGroupBudgetModal" tabindex="-1" aria-labelledby="editGroupBudgetModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold" id="editGroupBudgetModalLabel">
+                    <i class="bi bi-pencil-square me-2"></i>Edit My Group Budget
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="${pageContext.request.contextPath}/budgets" method="post">
+                <div class="modal-body p-4">
+                    <input type="hidden" name="action" value="update">
+                    <input type="hidden" name="groupId" value="${group.id}">
+                    <input type="hidden" name="budgetId" id="editGroupBudgetId" value="">
+
+                    <div class="mb-3">
+                        <label for="editGroupBudgetCatId" class="form-label fw-semibold small text-muted">Category</label>
+                        <select class="form-select" id="editGroupBudgetCatId" name="categoryId">
+                            <option value="">Overall / All Categories</option>
+                            <c:forEach var="cat" items="${expenseCategories}">
+                                <option value="${cat.id}">${cat.name}</option>
+                            </c:forEach>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="editGroupBudgetPeriod" class="form-label fw-semibold small text-muted">Timeline</label>
+                        <select class="form-select" id="editGroupBudgetPeriod" name="periodType" required>
+                            <option value="DAILY">Daily</option>
+                            <option value="WEEKLY">Weekly</option>
+                            <option value="MONTHLY">Monthly</option>
+                            <option value="YEARLY">Yearly</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-0">
+                        <label for="editGroupBudgetAmount" class="form-label fw-semibold small text-muted">Limit (₹)</label>
+                        <input type="number" step="0.01" min="0.01" class="form-control" id="editGroupBudgetAmount"
+                               name="amount" placeholder="0.00" required>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-semibold">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
 <!-- Delete Group Confirmation Modal -->
 <c:if test="${group.createdBy.id == sessionScope.currentUser.id || sessionScope.currentUser.role == 'ADMIN'}">
@@ -770,6 +996,18 @@
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".edit-group-budget-btn").forEach(btn => {
+        btn.addEventListener("click", function () {
+            const idEl = document.getElementById("editGroupBudgetId");
+            const catEl = document.getElementById("editGroupBudgetCatId");
+            const periodEl = document.getElementById("editGroupBudgetPeriod");
+            const amtEl = document.getElementById("editGroupBudgetAmount");
+            if (idEl) idEl.value = btn.getAttribute("data-budget-id") || "";
+            if (catEl) catEl.value = btn.getAttribute("data-category-id") || "";
+            if (periodEl) periodEl.value = btn.getAttribute("data-period") || "MONTHLY";
+            if (amtEl) amtEl.value = btn.getAttribute("data-amount") || "";
+        });
+    });
     function setupTableFilterSort(cfg) {
         const tbody = document.getElementById(cfg.tbodyId);
         if (!tbody) return;

@@ -44,6 +44,40 @@
             </div>
         </c:if>
 
+        <!-- Personal Budget Alerts Banner -->
+        <c:if test="${not empty budgetAlerts}">
+            <div class="mb-4 d-flex flex-column gap-2">
+                <c:forEach var="ba" items="${budgetAlerts}">
+                    <c:choose>
+                        <c:when test="${ba.status == 'EXCEEDED'}">
+                            <div class="alert alert-danger d-flex justify-content-between align-items-center shadow-sm mb-0 py-2">
+                                <div>
+                                    <i class="bi bi-exclamation-octagon-fill me-2"></i>
+                                    <strong>Alert:</strong> ${ba.periodType} <strong>${ba.categoryName}</strong> budget exceeded by
+                                    <strong>₹<fmt:formatNumber value="${ba.exceededByAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/></strong>
+                                    (₹<fmt:formatNumber value="${ba.spentAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/> /
+                                    ₹<fmt:formatNumber value="${ba.budgetAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/>).
+                                </div>
+                                <a href="${pageContext.request.contextPath}/budgets" class="btn btn-sm btn-outline-danger text-nowrap ms-2">Manage</a>
+                            </div>
+                        </c:when>
+                        <c:otherwise>
+                            <div class="alert alert-warning d-flex justify-content-between align-items-center shadow-sm mb-0 py-2">
+                                <div>
+                                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                                    <strong>Warning:</strong> ${ba.periodType} <strong>${ba.categoryName}</strong> budget is at
+                                    <strong>${ba.percentageUsed}%</strong>
+                                    (₹<fmt:formatNumber value="${ba.spentAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/> /
+                                    ₹<fmt:formatNumber value="${ba.budgetAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/>).
+                                </div>
+                                <a href="${pageContext.request.contextPath}/budgets" class="btn btn-sm btn-outline-warning text-dark text-nowrap ms-2">Manage</a>
+                            </div>
+                        </c:otherwise>
+                    </c:choose>
+                </c:forEach>
+            </div>
+        </c:if>
+
         <!-- ======================================================== -->
         <!-- 1. THREE PROMINENT SUMMARY CARDS                        -->
         <!-- ======================================================== -->
@@ -88,6 +122,58 @@
                     </div>
                     <i class="bi bi-wallet2 card-icon"></i>
                 </div>
+            </div>
+        </div>
+
+        <!-- ======================================================== -->
+        <!-- 1B. PERSONAL BUDGETS OVERVIEW CARD                       -->
+        <!-- ======================================================== -->
+        <div class="card content-card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-piggy-bank-fill text-success fs-5"></i>
+                    <span class="fs-6 fw-bold">Personal Budgets Overview</span>
+                </div>
+                <a href="${pageContext.request.contextPath}/budgets" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-sliders me-1"></i> Manage Budgets
+                </a>
+            </div>
+            <div class="card-body p-4">
+                <c:choose>
+                    <c:when test="${empty personalBudgets}">
+                        <div class="text-center text-muted py-2 small">
+                            No personal budgets configured yet.
+                            <a href="${pageContext.request.contextPath}/budgets" class="fw-semibold text-decoration-none">Create your first budget</a>
+                            to track spending limits.
+                        </div>
+                    </c:when>
+                    <c:otherwise>
+                        <div class="row g-3">
+                            <c:forEach var="b" items="${personalBudgets}">
+                                <div class="col-12 col-md-6 col-xl-4">
+                                    <div class="p-3 border rounded-3 bg-light h-100">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="fw-bold text-dark">${b.categoryName}</span>
+                                            <span class="badge ${b.status == 'EXCEEDED' ? 'bg-danger' : (b.status == 'WARNING' ? 'bg-warning text-dark' : 'bg-success')}">
+                                                ${b.periodType} &bull; ${b.percentageUsed}%
+                                            </span>
+                                        </div>
+                                        <div class="progress mb-2" style="height: 8px;">
+                                            <div class="progress-bar ${b.status == 'EXCEEDED' ? 'bg-danger' : (b.status == 'WARNING' ? 'bg-warning' : 'bg-success')}"
+                                                 role="progressbar"
+                                                 style="width: ${b.progressBarWidth}%"
+                                                 aria-valuenow="${b.progressBarWidth}" aria-valuemin="0" aria-valuemax="100"></div>
+                                        </div>
+                                        <div class="d-flex justify-content-between small text-muted">
+                                            <span>Spent: ₹<fmt:formatNumber value="${b.spentAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/></span>
+                                            <span>Limit: ₹<fmt:formatNumber value="${b.budgetAmount}" type="number" minFractionDigits="2" maxFractionDigits="2"/></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </c:forEach>
+                        </div>
+                    </c:otherwise>
+                </c:choose>
             </div>
         </div>
 

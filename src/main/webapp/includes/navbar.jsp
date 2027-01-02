@@ -44,6 +44,12 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link ${fn:endsWith(pageContext.request.requestURI, 'budgets.jsp') || fn:endsWith(pageContext.request.requestURI, '/budgets') ? 'active' : ''}" 
+                       href="${pageContext.request.contextPath}/budgets">
+                        <i class="bi bi-piggy-bank me-1"></i> Budgets
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link ${fn:endsWith(pageContext.request.requestURI, 'groups.jsp') || fn:endsWith(pageContext.request.requestURI, '/groups') || fn:endsWith(pageContext.request.requestURI, 'group-details.jsp') || fn:endsWith(pageContext.request.requestURI, '/group-details') ? 'active' : ''}" 
                        href="${pageContext.request.contextPath}/groups">
                         <i class="bi bi-people-fill me-1"></i> Groups

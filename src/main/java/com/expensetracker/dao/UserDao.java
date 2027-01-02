@@ -160,6 +160,10 @@ public class UserDao {
             tx = session.beginTransaction();
 
             // 0. Clean up Group Expenses & Trip Splitting records referencing this user
+            session.createMutationQuery("DELETE FROM Budget b WHERE b.user.id = :userId")
+                    .setParameter("userId", userId)
+                    .executeUpdate();
+
             session.createMutationQuery("DELETE FROM PasswordResetToken prt WHERE prt.user.id = :userId")
                     .setParameter("userId", userId)
                     .executeUpdate();

@@ -58,6 +58,10 @@ public class GroupExpense implements Serializable {
     @Column(name = "split_type", nullable = false, length = 20)
     private SplitType splitType = SplitType.EQUAL;
 
+    @ManyToOne(fetch = FetchType.EAGER, optional = true)
+    @JoinColumn(name = "category_id", nullable = true)
+    private Category category;
+
     @OneToMany(mappedBy = "groupExpense", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<GroupExpenseSplit> splits = new ArrayList<>();
 
@@ -149,5 +153,13 @@ public class GroupExpense implements Serializable {
 
     public void setSplits(List<GroupExpenseSplit> splits) {
         this.splits = splits;
+    }
+
+    public Category getCategory() {
+        return category;
+    }
+
+    public void setCategory(Category category) {
+        this.category = category;
     }
 }

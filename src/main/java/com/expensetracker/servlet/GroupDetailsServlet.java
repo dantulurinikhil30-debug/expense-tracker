@@ -1,8 +1,14 @@
 package com.expensetracker.servlet;
 
+import com.expensetracker.dao.BudgetDao;
+import com.expensetracker.dao.CategoryDao;
 import com.expensetracker.dao.GroupDao;
+import com.expensetracker.dto.BudgetSummaryDto;
 import com.expensetracker.dto.GroupMemberSummary;
 import com.expensetracker.dto.SettlementTransfer;
+import com.expensetracker.model.BudgetPeriod;
+import com.expensetracker.model.Category;
+import com.expensetracker.model.CategoryType;
 import com.expensetracker.model.ExpenseGroup;
 import com.expensetracker.model.GroupExpense;
 import com.expensetracker.model.GroupMember;
@@ -34,10 +40,14 @@ public class GroupDetailsServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
     private GroupDao groupDao;
+    private BudgetDao budgetDao;
+    private CategoryDao categoryDao;
 
     @Override
     public void init() throws ServletException {
         groupDao = new GroupDao();
+        budgetDao = new BudgetDao();
+        categoryDao = new CategoryDao();
     }
 
     @Override
@@ -92,6 +102,15 @@ public class GroupDetailsServlet extends HttpServlet {
             }
         }
 
+        List<BudgetSummaryDto> groupBudgets = budgetDao.getGroupBudgetSummaries(sessionUser.getId(), groupId);
+        java.util.List<BudgetSummaryDto> groupBudgetAlerts = new java.util.ArrayList<>();
+        for (BudgetSummaryDto b : groupBudgets) {
+            if ("WARNING".equals(b.getStatus()) || "EXCEEDED".equals(b.getStatus())) {
+                groupBudgetAlerts.add(b);
+            }
+        }
+        List<Category> expenseCategories = categoryDao.findByUserIdAndType(sessionUser.getId(), CategoryType.EXPENSE);
+
         req.setAttribute("group", group);
         req.setAttribute("members", members);
         req.setAttribute("expenses", expenses);
@@ -101,6 +120,10 @@ public class GroupDetailsServlet extends HttpServlet {
         req.setAttribute("totalGroupSpend", totalGroupSpend);
         req.setAttribute("totalPaymentsAmount", totalPaymentsAmount);
         req.setAttribute("pendingSettlementsTotal", pendingSettlementsTotal);
+        req.setAttribute("groupBudgets", groupBudgets);
+        req.setAttribute("groupBudgetAlerts", groupBudgetAlerts);
+        req.setAttribute("expenseCategories", expenseCategories);
+        req.setAttribute("budgetPeriods", BudgetPeriod.values());
         req.setAttribute("todayDate", LocalDate.now().toString());
 
         String success = req.getParameter("success");
@@ -192,6 +215,7 @@ public class GroupDetailsServlet extends HttpServlet {
                     String dateStr = req.getParameter("expenseDate");
                     String paymentSourceOption = req.getParameter("paymentSourceOption");
                     String splitType = req.getParameter("splitType");
+                    Long categoryId = parseLongParam(req.getParameter("categoryId"));
 
                     if (amountStr == null || amountStr.trim().isEmpty()) {
                         redirectDetails(req, resp, groupId, false, "Amount is required.");
@@ -230,7 +254,7 @@ public class GroupDetailsServlet extends HttpServlet {
                     }
 
                     GroupDao.ActionResult result = groupDao.addGroupExpense(
-                            groupId, paidByUserId, paymentSource, title, amount, expenseDate, splitType, customShares
+                            groupId, paidByUserId, paymentSource, title, amount, expenseDate, splitType, customShares, categoryId
                     );
                     redirectDetails(req, resp, groupId, result.isSuccess(), result.getMessage());
                     break;

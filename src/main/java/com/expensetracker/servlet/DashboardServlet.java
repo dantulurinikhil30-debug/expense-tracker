@@ -1,7 +1,9 @@
 package com.expensetracker.servlet;
 
+import com.expensetracker.dao.BudgetDao;
 import com.expensetracker.dao.TransactionDao;
 import com.expensetracker.dao.UserDao;
+import com.expensetracker.dto.BudgetSummaryDto;
 import com.expensetracker.dto.CategorySpendSummary;
 import com.expensetracker.model.Transaction;
 import com.expensetracker.model.User;
@@ -28,11 +30,13 @@ public class DashboardServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
     private UserDao userDao;
     private TransactionDao transactionDao;
+    private BudgetDao budgetDao;
 
     @Override
     public void init() throws ServletException {
         userDao = new UserDao();
         transactionDao = new TransactionDao();
+        budgetDao = new BudgetDao();
     }
 
     @Override
@@ -81,6 +85,14 @@ public class DashboardServlet extends HttpServlet {
         BigDecimal totalExpenses = transactionDao.getTotalExpenses(user.getId());
         BigDecimal totalIncomes = transactionDao.getTotalIncomes(user.getId());
 
+        List<BudgetSummaryDto> personalBudgets = budgetDao.getPersonalBudgetSummaries(user.getId());
+        List<BudgetSummaryDto> budgetAlerts = new ArrayList<>();
+        for (BudgetSummaryDto b : personalBudgets) {
+            if ("WARNING".equals(b.getStatus()) || "EXCEEDED".equals(b.getStatus())) {
+                budgetAlerts.add(b);
+            }
+        }
+
         // Check for flash messages
         String success = req.getParameter("success");
         String error = req.getParameter("error");
@@ -100,6 +112,8 @@ public class DashboardServlet extends HttpServlet {
         req.setAttribute("totalIncomes", totalIncomes);
         req.setAttribute("chartLabelsJson", JsonUtil.toJsonStringList(chartLabels));
         req.setAttribute("chartDataJson", JsonUtil.toJsonNumberList(chartData));
+        req.setAttribute("personalBudgets", personalBudgets);
+        req.setAttribute("budgetAlerts", budgetAlerts);
 
         req.getRequestDispatcher("/dashboard.jsp").forward(req, resp);
     }
